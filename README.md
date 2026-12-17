@@ -1,0 +1,83 @@
+# Arci API
+
+Express 5 backend for the React Native and web clients in `../arci_app`. It implements the app's existing JSON contract and Indonesian error messages. Node.js 22.13+ includes the SQLite driver. Node 22 can print an experimental SQLite warning.
+
+## Run locally
+
+From `arci_api` run the following commands.
+
+```sh
+npm ci
+npm start
+```
+
+The API listens at [http://127.0.0.1:4000/api](http://127.0.0.1:4000/api/health). Run `npm run dev` for automatic restarts and `npm test` for isolated HTTP tests. Copy `.env.example` to `.env` to override defaults.
+
+```sh
+curl http://127.0.0.1:4000/api/health
+curl http://127.0.0.1:4000/api/surveys
+curl -X POST http://127.0.0.1:4000/api/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"responden@arci.test","password":"ContohArci2468"}'
+```
+
+Use the returned `challengeId` with `POST /api/auth/otp/verify` and send `{"challengeId":"<id>","code":"123456"}`. The response contains `token` and `account`. Protected routes accept `Authorization: Bearer <token>`.
+
+### Demo accounts
+
+Local development defaults to demo mode. Use the password `ContohArci2468` and OTP `123456`. **Keep demo mode private.** The OTP is public and the server returns it in the challenge.
+
+| Email | Access |
+| --- | --- |
+| responden@arci.test | Respondent with 125 points |
+| individu@arci.test | Individual survey creator |
+| perusahaan@arci.test | Company creator with sample responses |
+| pemohon@arci.test | Pending creator application |
+| peninjau@arci.test | Application reviewer |
+
+## Connect arci_app
+
+The frontend already appends `/api`. Set only the origin, without a trailing slash. Its existing Bun server on port 3000 remains independent.
+
+| Client | Configuration |
+| --- | --- |
+| Standalone Android | In **Masuk → Pengaturan server**, use `http://10.0.2.2:4000` for the emulator. For USB use `adb reverse tcp:4000 tcp:4000` and `http://localhost:4000`. |
+| Native development | In `arci_app/app/platform.ts`, set `hostedApiOrigin` to `http://127.0.0.1:4000` for the iOS simulator or `http://10.0.2.2:4000` for the Android emulator. |
+| Physical device on Wi-Fi | Start with `ARCI_HOST=0.0.0.0 npm start` on a trusted network and use `http://<computer-lan-ip>:4000`. |
+| Web | For local development, set `apiOrigin` in `arci_app/app/platform.web.ts` to `http://127.0.0.1:4000` and restart the Bun web build. Alternatively, keep the same-origin setting and proxy `/api/*` to Express, preserving the path. |
+
+The default browser allowlist includes `http://localhost:3000` and `http://127.0.0.1:3000`. Configure additional origins in `ARCI_WEB_ORIGINS` as a comma-separated list. Sign in again when switching from the Bun API.
+
+## Routes
+
+Paths below are relative to `/api`. JSON errors contain `error` and may include a validation `field`. The policy pages are served at `/privacy` and `/terms`.
+
+| Access | Method and path |
+| --- | --- |
+| Public | `GET /health`, `GET /surveys`, `GET /auth/options` |
+| Password and OTP | `POST /register`, `POST /login`, `POST /auth/otp/verify`, `POST /auth/otp/resend`, `POST /logout` |
+| Google | `POST /auth/google/start`, `GET /auth/google/callback`, `POST /auth/google/status`, `POST /auth/google/demo` (demo only) |
+| Signed in | `GET /account`, `PUT /account/onboarding` |
+| Completed profile | `PATCH /account`, `GET /activity`, `POST /surveys/:id/responses`, `GET /surveyor/application`, `POST /surveyor/application` |
+| Reviewer | `GET /review/applications`, `PATCH /review/applications/:userId` |
+| Approved creator | `GET /studio`, `POST /studio`, `GET /studio/:id`, `PATCH /studio/:id` |
+
+For onboarding, send `name`, `phone`, `gender`, `privacyAccepted: true`, `termsAccepted: true` and `policyVersion: "1"`. For a survey response, send `answers` in question order, optional `share` fields, and an optional `city`. Use the original choice values from `options` even if the UI displays `optionLabels`. The first successful submission earns points and returns HTTP 201. Retries return the original activity with HTTP 200. Only explicitly shared profile fields appear in results.
+
+## Data and live authentication
+
+- SQLite creates its schema on startup. Default files are `data/arci-demo.sqlite` and `data/arci.sqlite`. Override the path with `ARCI_DATABASE` locally. Each file is restricted to its initial mode. Existing app data stays untouched.
+- Demo mode inserts the sample accounts and example company survey once. `ARCI_SEED` controls the four public sample surveys and defaults to the demo setting. Turning off seeding leaves existing records in place.
+- For real accounts set `ARCI_DEMO=0`, configure `ARCI_SMTP_URL` and `ARCI_OTP_FROM`, and list reviewer addresses in `ARCI_REVIEWER_EMAILS`. A missing SMTP configuration returns HTTP 503 for OTP delivery. Production mode rejects demo authentication.
+- Google sign-in also requires `ARCI_GOOGLE_CLIENT_ID`, `ARCI_GOOGLE_CLIENT_SECRET` and a registered `ARCI_GOOGLE_REDIRECT_URI` ending in `/api/auth/google/callback`.
+- Session tokens are stored as hashes and expire after 30 days. OTP codes expire after 10 minutes with five attempts, a one-minute resend delay and up to five deliveries per address per hour. Pending challenges, Google flows and rate limits are process-local. Run a single API instance and request a new code after a restart.
+- When changing client policy text, version or survey enums, update the corresponding files under `src/config` and `src/validators`.
+
+## Docker Compose
+
+```sh
+docker compose up -d --build
+docker compose down
+```
+
+Compose publishes port 4000 on loopback and mounts the named volume `arci-data` at `/app/data`. The volume is separate from the local database files. Compose defaults to development mode. For production set `NODE_ENV=production` and `ARCI_DEMO=0`, configure SMTP and use HTTPS at your reverse proxy.
