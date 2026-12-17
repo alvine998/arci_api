@@ -3,6 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "Alvine",
+    "email": "alvinecom2018@gmail.com",
+    "url": "https://alvineitsolutions.com"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
