@@ -1,3 +1,4 @@
+import { limitAccountWrites } from './rate-limit.js';
 import { accountFromSession } from '../models/session.js';
 import { digest } from '../utils/crypto.js';
 import { ApiError } from '../utils/api-error.js';
@@ -14,7 +15,7 @@ export function requireSession(req, res, next) {
   const account = hash && accountFromSession(hash);
   if (!account) throw new ApiError(401, 'Masuk untuk melanjutkan.');
   req.account = account;
-  next();
+  return limitAccountWrites(req, res, next);
 }
 
 export function requireProfile(req, res, next) {

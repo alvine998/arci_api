@@ -8,7 +8,10 @@ export function notFound(req, res) {
 export function handleError(error, req, res, next) {
   if (res.headersSent) return next(error);
   if (error instanceof ApiError) {
-    return res.status(error.status).json({ error: error.message });
+    if (error.retryAfter) res.set('Retry-After', String(error.retryAfter));
+    return res
+      .status(error.status)
+      .json({ error: error.message, retryAfter: error.retryAfter });
   }
   if (error instanceof z.ZodError) {
     const issue = error.issues[0];

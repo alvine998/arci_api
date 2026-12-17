@@ -9,6 +9,10 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: "4000"
       ARCI_HOST: 0.0.0.0
+      ARCI_RATE_API: "${ARCI_RATE_API:-180}"
+      ARCI_RATE_AUTH: "${ARCI_RATE_AUTH:-30}"
+      ARCI_RATE_WRITES: "${ARCI_RATE_WRITES:-30}"
+      ARCI_TRUSTED_PROXIES: "${ARCI_TRUSTED_PROXIES:-}"
       ARCI_DEMO: ${ARCI_DEMO:-1}
       ARCI_SEED: ${ARCI_SEED:-${ARCI_DEMO:-1}}
       ARCI_WEB_ORIGINS: ${ARCI_WEB_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}

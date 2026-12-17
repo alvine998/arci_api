@@ -88,13 +88,16 @@ function reserveDelivery(id, target, code) {
   }
   const recent = deliveries.get(target.email) ?? [];
   const latest = recent[recent.length - 1];
-  if (
-    recent.length >= 5 ||
-    (latest !== undefined && now - latest < resendDelay)
-  ) {
+  const nextDelivery = Math.max(
+    recent.length >= 5 ? recent[0] + hour : 0,
+    latest === undefined ? 0 : latest + resendDelay,
+  );
+  if (nextDelivery > now) {
+    const seconds = Math.ceil((nextDelivery - now) / 1000);
     throw new ApiError(
       429,
-      'Tunggu satu menit untuk meminta kode baru. Maksimal lima pengiriman per jam.',
+      `Tunggu ${seconds} detik untuk meminta kode baru. Maksimal lima pengiriman per jam.`,
+      seconds,
     );
   }
   deliveries.set(target.email, [...recent, now]);

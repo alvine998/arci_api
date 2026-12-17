@@ -18,6 +18,17 @@ export const webOrigins = (
   .map(origin => origin.trim())
   .filter(Boolean);
 
+const requestsPerMinute = z.coerce.number().int().positive();
+export const limits = {
+  api: requestsPerMinute.parse(env.ARCI_RATE_API ?? 180),
+  auth: requestsPerMinute.parse(env.ARCI_RATE_AUTH ?? 30),
+  writes: requestsPerMinute.parse(env.ARCI_RATE_WRITES ?? 30),
+};
+export const trustedProxies = (env.ARCI_TRUSTED_PROXIES ?? '')
+  .split(',')
+  .map(value => value.trim())
+  .filter(Boolean);
+
 const flag = z.enum(['0', '1']);
 export const demoMode =
   flag.parse(env.ARCI_DEMO ?? (env.NODE_ENV === 'production' ? '0' : '1')) ===

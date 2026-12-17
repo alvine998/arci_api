@@ -64,6 +64,20 @@ Paths below are relative to `/api`. JSON errors contain `error` and may include 
 
 For onboarding, send `name`, `phone`, `gender`, `privacyAccepted: true`, `termsAccepted: true` and `policyVersion: "1"`. For a survey response, send `answers` in question order, optional `share` fields, and an optional `city`. Use the original choice values from `options` even if the UI displays `optionLabels`. The first successful submission earns points and returns HTTP 201. Retries return the original activity with HTTP 200. Only explicitly shared profile fields appear in results.
 
+## Rate limits
+
+Each limit uses a 60-second window. Configure positive integer values in `.env` and restart the API.
+
+| Setting | Default | Scope |
+| --- | ---: | --- |
+| `ARCI_RATE_API` | 180 | All requests under `/api` per client IP, except health checks and CORS preflight |
+| `ARCI_RATE_AUTH` | 30 | Login, registration, OTP verification and resend, Google start and demo combined per IP |
+| `ARCI_RATE_WRITES` | 30 | Profile, survey, Studio, application and review writes combined per authenticated account across devices |
+
+Limits apply together. Google status polling uses only the general IP quota. The existing email cooldown and hourly delivery cap also apply. HTTP 429 responses include an Indonesian `error`, a numeric `retryAfter` and a matching `Retry-After` header in seconds. Clients can read `RateLimit` and `RateLimit-Policy` for the applicable request quotas.
+
+Counters live in memory and reset on restart. By default Express uses the socket address. Behind a reverse proxy, set `ARCI_TRUSTED_PROXIES` to the comma-separated IPs or CIDRs of trusted proxies that maintain the `X-Forwarded-For` chain. Otherwise all clients behind the proxy share one IP quota.
+
 ## Data and live authentication
 
 - SQLite creates its schema on startup. Default files are `data/arci-demo.sqlite` and `data/arci.sqlite`. Override the path with `ARCI_DATABASE` locally. Each file is restricted to its initial mode. Existing app data stays untouched.
