@@ -7,7 +7,7 @@ const { findUserByEmail } = await import('../src/models/user.js');
 const profile = {
   name: 'Ratna Uji',
   phone: '0812 3456 7890',
-  gender: 'prefer_not_to_say',
+  gender: 'female',
   privacyAccepted: true,
   termsAccepted: true,
   policyVersion: POLICY_VERSION,

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { text } from './common.js';
 
 import { POLICY_VERSION } from '../config/policies.js';
-export const genders = ['female', 'male', 'other', 'prefer_not_to_say'];
+export const genders = ['female', 'male'];
 const phone = z
   .string()
   .trim()

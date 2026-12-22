@@ -79,7 +79,7 @@ function insertDemo(password) {
       email: 'pemohon@arci.test',
       role: 'respondent',
       company: '',
-      gender: 'prefer_not_to_say',
+      gender: 'female',
     },
     {
       id: 'demo-peninjau',
@@ -87,7 +87,7 @@ function insertDemo(password) {
       email: demoReviewer,
       role: 'respondent',
       company: '',
-      gender: 'prefer_not_to_say',
+      gender: 'male',
     },
   ];
   for (const [index, profile] of profiles.entries()) {
