@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import * as activityLog from '../controllers/activity-log.js';
 import {
+  requirePermission,
   requireProfile,
-  requireReviewer,
   requireSession,
 } from '../middleware/access.js';
 
@@ -11,7 +11,7 @@ router.use(
   '/admin/activity-logs',
   requireSession,
   requireProfile,
-  requireReviewer,
+  requirePermission('logs:read'),
 );
 router.get('/admin/activity-logs', activityLog.adminList);
 

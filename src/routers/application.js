@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import * as application from '../controllers/application.js';
 import {
-  requireSession,
+  requirePermission,
   requireProfile,
-  requireReviewer,
+  requireSession,
 } from '../middleware/access.js';
 
 const router = Router();
@@ -12,8 +12,19 @@ router
   .all(requireSession, requireProfile)
   .get(application.mine)
   .post(application.submit);
-router.use('/review', requireSession, requireProfile, requireReviewer);
-router.get('/review/applications', application.list);
-router.patch('/review/applications/:userId', application.decide);
+router.get(
+  '/review/applications',
+  requireSession,
+  requireProfile,
+  requirePermission('applications:read'),
+  application.list,
+);
+router.patch(
+  '/review/applications/:userId',
+  requireSession,
+  requireProfile,
+  requirePermission('applications:review'),
+  application.decide,
+);
 
 export default router;

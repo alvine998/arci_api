@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Sequelize, UniqueConstraintError } from 'sequelize';
+import { DataTypes, Sequelize, UniqueConstraintError } from 'sequelize';
 import { database, demoMode } from '../config/index.js';
 import { defineModels } from './models.js';
 
@@ -58,6 +58,23 @@ export const {
 } = defineModels(sequelize);
 
 await sequelize.sync();
+
+const queryInterface = sequelize.getQueryInterface();
+const userColumns = await queryInterface.describeTable('users');
+if (!userColumns.adminRole) {
+  await queryInterface.addColumn('users', 'adminRole', {
+    type: DataTypes.ENUM('none', 'viewer', 'reviewer', 'admin', 'super_admin'),
+    allowNull: false,
+    defaultValue: 'none',
+  });
+}
+if (!userColumns.status) {
+  await queryInterface.addColumn('users', 'status', {
+    type: DataTypes.ENUM('active', 'suspended'),
+    allowNull: false,
+    defaultValue: 'active',
+  });
+}
 
 const activeTransaction = new AsyncLocalStorage();
 

@@ -35,6 +35,22 @@ export function defineModels(sequelize) {
         allowNull: false,
         defaultValue: 'respondent',
       },
+      adminRole: {
+        type: DataTypes.ENUM(
+          'none',
+          'viewer',
+          'reviewer',
+          'admin',
+          'super_admin',
+        ),
+        allowNull: false,
+        defaultValue: 'none',
+      },
+      status: {
+        type: DataTypes.ENUM('active', 'suspended'),
+        allowNull: false,
+        defaultValue: 'active',
+      },
       company: {
         type: DataTypes.STRING(120),
         allowNull: false,

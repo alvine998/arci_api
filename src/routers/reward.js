@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import * as reward from '../controllers/reward.js';
 import {
+  requirePermission,
   requireProfile,
-  requireReviewer,
   requireSession,
 } from '../middleware/access.js';
 
@@ -23,26 +23,45 @@ router.post(
   reward.redeem,
 );
 
-router.use('/admin', requireSession, requireProfile, requireReviewer);
+const canReadRewards = [
+  requireSession,
+  requireProfile,
+  requirePermission('rewards:read'),
+];
+const canManageRewards = [
+  requireSession,
+  requireProfile,
+  requirePermission('rewards:manage'),
+];
+const canReviewRedemptions = [
+  requireSession,
+  requireProfile,
+  requirePermission('redemptions:review'),
+];
+
 router
   .route('/admin/rewards')
-  .get(reward.adminListRewards)
-  .post(reward.adminCreateReward);
+  .get(...canReadRewards, reward.adminListRewards)
+  .post(...canManageRewards, reward.adminCreateReward);
 router
   .route('/admin/rewards/:id')
-  .patch(reward.adminUpdateReward)
-  .delete(reward.adminDeleteReward);
+  .patch(...canManageRewards, reward.adminUpdateReward)
+  .delete(...canManageRewards, reward.adminDeleteReward);
 
 router
   .route('/admin/reward-rules')
-  .get(reward.adminListRules)
-  .post(reward.adminCreateRule);
+  .get(...canReadRewards, reward.adminListRules)
+  .post(...canManageRewards, reward.adminCreateRule);
 router
   .route('/admin/reward-rules/:id')
-  .patch(reward.adminUpdateRule)
-  .delete(reward.adminDeleteRule);
+  .patch(...canManageRewards, reward.adminUpdateRule)
+  .delete(...canManageRewards, reward.adminDeleteRule);
 
-router.get('/admin/redemptions', reward.adminListRedemptions);
-router.patch('/admin/redemptions/:id', reward.adminUpdateRedemption);
+router.get('/admin/redemptions', ...canReadRewards, reward.adminListRedemptions);
+router.patch(
+  '/admin/redemptions/:id',
+  ...canReviewRedemptions,
+  reward.adminUpdateRedemption,
+);
 
 export default router;

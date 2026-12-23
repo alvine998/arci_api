@@ -185,6 +185,7 @@ async function insertDemo(password) {
       name: 'Peninjau Demo',
       email: demoReviewer,
       role: 'respondent',
+      adminRole: 'super_admin',
       company: '',
       gender: 'male',
     },

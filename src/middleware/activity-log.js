@@ -30,6 +30,12 @@ const ROUTE_MATCHERS = [
   { method: 'PUT', pattern: /^\/api\/account\/onboarding$/, action: 'account.onboarding', category: 'account', summary: 'Melengkapi profil onboarding' },
   { method: 'PATCH', pattern: /^\/api\/account$/, action: 'account.update', category: 'account', summary: 'Memperbarui profil akun' },
   { method: 'GET', pattern: /^\/api\/activity$/, action: 'account.activity', category: 'account', summary: 'Melihat riwayat aktivitas & poin' },
+  { method: 'GET', pattern: /^\/api\/admin\/rbac$/, action: 'rbac.read', category: 'account', summary: 'Melihat definisi peran RBAC' },
+  { method: 'GET', pattern: /^\/api\/admin\/users$/, action: 'user.admin_list', category: 'account', summary: 'Melihat daftar pengguna' },
+  { method: 'GET', pattern: /^\/api\/admin\/users\/([^/]+)$/, action: 'user.admin_read', category: 'account', summary: 'Melihat detail pengguna', resourceType: 'user' },
+  { method: 'POST', pattern: /^\/api\/admin\/users$/, action: 'user.create', category: 'account', summary: 'Menambahkan pengguna baru', resourceType: 'user' },
+  { method: 'PATCH', pattern: /^\/api\/admin\/users\/([^/]+)$/, action: 'user.update', category: 'account', summary: 'Memperbarui data pengguna', resourceType: 'user' },
+  { method: 'DELETE', pattern: /^\/api\/admin\/users\/([^/]+)$/, action: 'user.delete', category: 'account', summary: 'Menghapus akun pengguna', resourceType: 'user' },
 
   // Applications
   { method: 'GET', pattern: /^\/api\/surveyor\/application$/, action: 'application.read_mine', category: 'application', summary: 'Melihat status pengajuan pembuat survei' },

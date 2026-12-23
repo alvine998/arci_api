@@ -41,6 +41,9 @@ export async function login(req, res) {
       'Periksa alamat email dan kata sandi Anda, lalu coba lagi.',
     );
   }
+  if (user.status === 'suspended') {
+    throw new ApiError(403, 'Akun Anda sedang dinonaktifkan oleh admin.');
+  }
   res.locals.activityActor = await getAccount(user.id);
   res.status(202).json(await beginOtp({ email, accountId: user.id }));
 }

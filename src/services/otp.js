@@ -188,6 +188,9 @@ async function createSession(target) {
   if (!account) {
     return null;
   }
+  if (account.status === 'suspended') {
+    throw new ApiError(403, 'Akun Anda sedang dinonaktifkan oleh admin.');
+  }
   const token = randomToken();
   await saveSession(digest(token), {
     userId: account.id,
