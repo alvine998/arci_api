@@ -94,4 +94,4 @@ docker compose up -d --build
 docker compose down
 ```
 
-Compose publishes port 4000 on loopback and mounts the named volume `arci-data` at `/app/data`. The volume is separate from the local database files. Compose defaults to development mode. For production set `NODE_ENV=production` and `ARCI_DEMO=0`, configure SMTP and use HTTPS at your reverse proxy.
+Compose publishes port 4090 on loopback (`http://127.0.0.1:4090/api`), mapped to container port 4000, and mounts the named volume `arci-data` at `/app/data`. Override the published port with `PORT`. The volume is separate from the local database files. Compose defaults to development mode. For production set `NODE_ENV=production` and `ARCI_DEMO=0`, configure SMTP and use HTTPS at your reverse proxy.
