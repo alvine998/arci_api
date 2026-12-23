@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { text } from './common.js';
-import { ADMIN_ROLES, USER_STATUSES } from '../config/rbac.js';
+import {
+  isKnownAdminRole,
+  PERMISSIONS,
+  USER_STATUSES,
+} from '../config/rbac.js';
 import { POLICY_VERSION } from '../config/policies.js';
 
 export const genders = ['female', 'male'];
@@ -59,7 +63,7 @@ export const adminUsersQuery = z.object({
   role: z
     .enum(['all', 'respondent', 'individual', 'company', 'admin'])
     .default('all'),
-  adminRole: z.enum(['all', ...ADMIN_ROLES]).default('all'),
+  adminRole: z.string().trim().max(40).default('all'),
   status: z.enum(['all', ...USER_STATUSES]).default('all'),
   profileStatus: z.enum(['all', 'complete', 'incomplete']).default('all'),
   applicationStatus: z
@@ -82,7 +86,13 @@ export const adminCreateUserSchema = z
       .min(8, 'Gunakan kata sandi minimal 8 karakter.')
       .max(128),
     role: z.enum(['respondent', 'individual', 'company']).default('respondent'),
-    adminRole: z.enum(ADMIN_ROLES).default('none'),
+    adminRole: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .default('none')
+      .refine(isKnownAdminRole, 'Peran RBAC tidak ditemukan.'),
     status: z.enum(USER_STATUSES).default('active'),
     company: z.string().trim().max(120).optional().default(''),
     city: z.string().trim().max(100).optional().default(''),
@@ -124,11 +134,41 @@ export const adminUpdateUserSchema = z.object({
     .max(128)
     .optional(),
   role: z.enum(['respondent', 'individual', 'company']).optional(),
-  adminRole: z.enum(ADMIN_ROLES).optional(),
+  adminRole: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .refine(isKnownAdminRole, 'Peran RBAC tidak ditemukan.')
+    .optional(),
   status: z.enum(USER_STATUSES).optional(),
   company: z.string().trim().max(120).optional(),
   city: z.string().trim().max(100).optional(),
   phone: optionalPhone.optional(),
   gender: z.enum(['', ...genders]).optional(),
   markProfileComplete: z.boolean().optional(),
+});
+
+const rbacPermissionEnum = z.enum(PERMISSIONS);
+
+export const adminCreateRbacRoleSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(
+      /^[a-z][a-z0-9_]{1,39}$/,
+      'ID peran harus diawali huruf kecil dan hanya berisi huruf kecil, angka, atau _ (2–40 karakter).',
+    ),
+  label: text(80),
+  description: z.string().trim().max(400).optional().default(''),
+  level: z.coerce.number().int().min(0).max(99).default(1),
+  permissions: z.array(rbacPermissionEnum).default([]),
+});
+
+export const adminUpdateRbacRoleSchema = z.object({
+  label: text(80).optional(),
+  description: z.string().trim().max(400).optional(),
+  level: z.coerce.number().int().min(0).max(99).optional(),
+  permissions: z.array(rbacPermissionEnum).optional(),
 });

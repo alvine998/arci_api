@@ -1,6 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { DataTypes, Sequelize, UniqueConstraintError } from 'sequelize';
 import { database, demoMode } from '../config/index.js';
+import {
+  DEFAULT_ROLE_DEFINITIONS,
+  setRoleDefinitions,
+} from '../config/rbac.js';
 import { defineModels } from './models.js';
 
 const { host, port, name, user, password } = database;
@@ -55,6 +59,7 @@ export const {
   RewardRule,
   RewardRedemption,
   ActivityLog,
+  RbacRole,
 } = defineModels(sequelize);
 
 await sequelize.sync();
@@ -63,7 +68,13 @@ const queryInterface = sequelize.getQueryInterface();
 const userColumns = await queryInterface.describeTable('users');
 if (!userColumns.adminRole) {
   await queryInterface.addColumn('users', 'adminRole', {
-    type: DataTypes.ENUM('none', 'viewer', 'reviewer', 'admin', 'super_admin'),
+    type: DataTypes.STRING(40),
+    allowNull: false,
+    defaultValue: 'none',
+  });
+} else if (/^enum/i.test(String(userColumns.adminRole.type ?? ''))) {
+  await queryInterface.changeColumn('users', 'adminRole', {
+    type: DataTypes.STRING(40),
     allowNull: false,
     defaultValue: 'none',
   });
@@ -75,6 +86,25 @@ if (!userColumns.status) {
     defaultValue: 'active',
   });
 }
+
+const rbacNow = new Date().toISOString();
+for (const def of DEFAULT_ROLE_DEFINITIONS) {
+  await RbacRole.findOrCreate({
+    where: { id: def.id },
+    defaults: {
+      id: def.id,
+      label: def.label,
+      description: def.description,
+      level: def.level,
+      permissions: def.permissions,
+      isSystem: true,
+      createdAt: rbacNow,
+      updatedAt: rbacNow,
+    },
+  });
+}
+const existingRbacRoles = await RbacRole.findAll({ raw: true });
+setRoleDefinitions(existingRbacRoles);
 
 const activeTransaction = new AsyncLocalStorage();
 

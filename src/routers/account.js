@@ -19,6 +19,27 @@ router.get(
   requirePermission('users:read'),
   account.adminRbacInfo,
 );
+router.post(
+  '/admin/rbac/roles',
+  requireSession,
+  requireProfile,
+  requirePermission('rbac:manage'),
+  account.adminCreateRbacRole,
+);
+router.patch(
+  '/admin/rbac/roles/:id',
+  requireSession,
+  requireProfile,
+  requirePermission('rbac:manage'),
+  account.adminUpdateRbacRole,
+);
+router.delete(
+  '/admin/rbac/roles/:id',
+  requireSession,
+  requireProfile,
+  requirePermission('rbac:manage'),
+  account.adminDeleteRbacRole,
+);
 router.get(
   '/admin/users',
   requireSession,

@@ -36,13 +36,7 @@ export function defineModels(sequelize) {
         defaultValue: 'respondent',
       },
       adminRole: {
-        type: DataTypes.ENUM(
-          'none',
-          'viewer',
-          'reviewer',
-          'admin',
-          'super_admin',
-        ),
+        type: DataTypes.STRING(40),
         allowNull: false,
         defaultValue: 'none',
       },
@@ -489,6 +483,33 @@ export function defineModels(sequelize) {
     constraints: false,
   });
 
+  class RbacRole extends Model {}
+  RbacRole.init(
+    {
+      id: {
+        type: DataTypes.STRING(40),
+        primaryKey: true,
+        allowNull: false,
+      },
+      label: { type: DataTypes.STRING(80), allowNull: false },
+      description: {
+        type: DataTypes.STRING(400),
+        allowNull: false,
+        defaultValue: '',
+      },
+      level: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+      permissions: { type: DataTypes.JSON, allowNull: false },
+      isSystem: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+      createdAt: { type: timestamp(), allowNull: false },
+      updatedAt: { type: timestamp(), allowNull: false },
+    },
+    { sequelize, modelName: 'RbacRole', tableName: 'rbac_roles' },
+  );
+
   return {
     Settings,
     User,
@@ -500,5 +521,6 @@ export function defineModels(sequelize) {
     RewardRule,
     RewardRedemption,
     ActivityLog,
+    RbacRole,
   };
 }

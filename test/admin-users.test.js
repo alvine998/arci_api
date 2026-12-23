@@ -577,3 +577,185 @@ test('detects incomplete newly registered users', async () => {
   assert.deepEqual(emptySearch.items, []);
   assert.equal(emptySearch.summary.totalAll, 0);
 });
+
+test('supports dynamic RBAC role CRUD, live permission enforcement, and protections', async () => {
+  const { admin: superAdmin, user: respondent } = await getSessions();
+
+  // Non-super_admin without rbac:manage cannot mutate RBAC roles
+  await request(
+    'POST',
+    '/admin/rbac/roles',
+    403,
+    {
+      id: 'blocked_role',
+      label: 'Blocked',
+      level: 1,
+      permissions: ['users:read'],
+    },
+    respondent.token,
+  );
+
+  // Create custom RBAC role
+  const createdRole = await request(
+    'POST',
+    '/admin/rbac/roles',
+    201,
+    {
+      id: 'support_ops',
+      label: 'Support Ops',
+      description: 'Tim operasional khusus melihat log dan pengguna.',
+      level: 2,
+      permissions: ['users:read', 'logs:read'],
+    },
+    superAdmin.token,
+  );
+  assert.equal(createdRole.id, 'support_ops');
+  assert.equal(createdRole.isSystem, false);
+  assert.equal(createdRole.userCount, 0);
+
+  // Duplicate role id returns 409
+  await request(
+    'POST',
+    '/admin/rbac/roles',
+    409,
+    {
+      id: 'support_ops',
+      label: 'Duplikat',
+      level: 1,
+      permissions: [],
+    },
+    superAdmin.token,
+  );
+
+  // Assign custom role to a new user and verify live permissions
+  const opsUser = await request(
+    'POST',
+    '/admin/users',
+    201,
+    {
+      name: 'Staff Support Ops',
+      email: 'ops-rbac@arci.test',
+      password: 'OpsPassword123!',
+      role: 'respondent',
+      adminRole: 'support_ops',
+      status: 'active',
+      phone: '081299990001',
+      gender: 'female',
+      markProfileComplete: true,
+    },
+    superAdmin.token,
+  );
+  assert.equal(opsUser.adminRole, 'support_ops');
+  assert.equal(opsUser.canReview, true);
+
+  const opsSession = await loginByEmail('ops-rbac@arci.test', 'OpsPassword123!');
+  await request('GET', '/admin/users', 200, undefined, opsSession.token);
+  await request('GET', '/admin/activity-logs', 200, undefined, opsSession.token);
+  await request('GET', '/admin/rewards', 403, undefined, opsSession.token);
+
+  // Edit custom role live: add rewards:read, remove logs:read
+  const editedRole = await request(
+    'PATCH',
+    '/admin/rbac/roles/support_ops',
+    200,
+    {
+      label: 'Support Ops Plus',
+      permissions: ['users:read', 'rewards:read'],
+    },
+    superAdmin.token,
+  );
+  assert.equal(editedRole.label, 'Support Ops Plus');
+  assert.equal(editedRole.userCount, 1);
+
+  await request('GET', '/admin/rewards', 200, undefined, opsSession.token);
+  await request('GET', '/admin/activity-logs', 403, undefined, opsSession.token);
+
+  // Cannot delete custom role while still assigned to a user (409)
+  await request(
+    'DELETE',
+    '/admin/rbac/roles/support_ops',
+    409,
+    undefined,
+    superAdmin.token,
+  );
+
+  // Cannot delete built-in system role (403)
+  await request(
+    'DELETE',
+    '/admin/rbac/roles/viewer',
+    403,
+    undefined,
+    superAdmin.token,
+  );
+
+  // Can edit built-in system role permissions live, then restore
+  const originalViewer = (
+    await request('GET', '/admin/rbac', 200, undefined, superAdmin.token)
+  ).roles.find(r => r.id === 'viewer');
+  const updatedViewer = await request(
+    'PATCH',
+    '/admin/rbac/roles/viewer',
+    200,
+    { permissions: ['users:read', 'logs:read', 'rewards:read'] },
+    superAdmin.token,
+  );
+  assert.equal(updatedViewer.permissions.includes('applications:read'), false);
+  await request(
+    'PATCH',
+    '/admin/rbac/roles/viewer',
+    200,
+    { permissions: originalViewer.permissions },
+    superAdmin.token,
+  );
+
+  // super_admin locked permissions (users:read, rbac:manage) cannot be stripped
+  const safeSuper = await request(
+    'PATCH',
+    '/admin/rbac/roles/super_admin',
+    200,
+    { permissions: [] },
+    superAdmin.token,
+  );
+  assert.ok(safeSuper.permissions.includes('users:read'));
+  assert.ok(safeSuper.permissions.includes('rbac:manage'));
+  // Restore full super_admin permissions
+  await request(
+    'PATCH',
+    '/admin/rbac/roles/super_admin',
+    200,
+    {
+      permissions: [
+        'users:read',
+        'users:create',
+        'users:update',
+        'users:delete',
+        'rbac:manage',
+        'applications:read',
+        'applications:review',
+        'rewards:read',
+        'rewards:manage',
+        'redemptions:review',
+        'logs:read',
+      ],
+    },
+    superAdmin.token,
+  );
+
+  // Unassign & delete test user, then delete unused custom role
+  await request(
+    'DELETE',
+    `/admin/users/${opsUser.id}`,
+    200,
+    undefined,
+    superAdmin.token,
+  );
+  const deletedRole = await request(
+    'DELETE',
+    '/admin/rbac/roles/support_ops',
+    200,
+    undefined,
+    superAdmin.token,
+  );
+  assert.equal(deletedRole.deleted, true);
+  assert.equal(deletedRole.id, 'support_ops');
+});

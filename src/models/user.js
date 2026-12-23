@@ -17,6 +17,7 @@ import { POLICY_VERSION } from '../config/policies.js';
 import {
   canManageTarget,
   hasPermission,
+  listRoleDefinitions,
   normalizeAdminRole,
   permissionsForRole,
   resolveAdminRole,
@@ -130,20 +131,21 @@ export async function getAccount(id) {
   const row = await User.findByPk(id, { ...tx(), raw: true });
   if (!row) return;
   const adminRole = resolveAdminRole(row.adminRole, row.email);
+  const permissions = permissionsForRole(adminRole);
   return {
     id: row.id,
     name: row.name,
     email: row.email,
     role: row.role,
     adminRole,
-    permissions: permissionsForRole(adminRole),
+    permissions,
     status: row.status === 'suspended' ? 'suspended' : 'active',
     company: row.company,
     city: row.city,
     phone: row.phone,
     gender: row.gender,
     profileComplete: isProfileComplete(row),
-    canReview: adminRole !== 'none',
+    canReview: permissions.length > 0,
   };
 }
 
@@ -306,6 +308,7 @@ async function enrichUsers(users) {
     const spentPoints = Number(red?.spentPoints ?? 0);
     const isSystemAdmin = canReview(row.email);
     const resolvedAdminRole = resolveAdminRole(row.adminRole, row.email);
+    const permissions = permissionsForRole(resolvedAdminRole);
 
     return {
       id: row.id,
@@ -313,7 +316,7 @@ async function enrichUsers(users) {
       email: row.email,
       role: row.role,
       adminRole: resolvedAdminRole,
-      permissions: permissionsForRole(resolvedAdminRole),
+      permissions,
       status: row.status === 'suspended' ? 'suspended' : 'active',
       isSystemAdmin,
       company: row.company ?? '',
@@ -321,7 +324,7 @@ async function enrichUsers(users) {
       phone: row.phone ?? '',
       gender: row.gender ?? '',
       profileComplete: isProfileComplete(row),
-      canReview: resolvedAdminRole !== 'none',
+      canReview: permissions.length > 0,
       hasPassword: Boolean(Number(row.hasPassword)),
       hasGoogle: Boolean(Number(row.hasGoogle)),
       privacyVersion: row.privacyVersion ?? '',
@@ -382,6 +385,12 @@ export async function listAdminUsers({
     raw: true,
   });
 
+  const emptyRbacCounts = () => {
+    const counts = {};
+    for (const def of listRoleDefinitions()) counts[def.id] = 0;
+    return counts;
+  };
+
   if (users.length === 0) {
     return {
       items: [],
@@ -401,13 +410,7 @@ export async function listAdminUsers({
         pendingApplicationCount: 0,
         googleLinkedCount: 0,
         totalPointsBalance: 0,
-        rbacCounts: {
-          none: 0,
-          viewer: 0,
-          reviewer: 0,
-          admin: 0,
-          super_admin: 0,
-        },
+        rbacCounts: emptyRbacCounts(),
       },
     };
   }
@@ -444,13 +447,7 @@ export async function listAdminUsers({
     pendingApplicationCount: 0,
     googleLinkedCount: 0,
     totalPointsBalance: 0,
-    rbacCounts: {
-      none: 0,
-      viewer: 0,
-      reviewer: 0,
-      admin: 0,
-      super_admin: 0,
-    },
+    rbacCounts: emptyRbacCounts(),
   };
   for (const item of baseFiltered) {
     if (item.role === 'respondent') summary.respondentCount += 1;

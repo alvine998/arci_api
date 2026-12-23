@@ -8,10 +8,18 @@ import {
   updateProfile,
 } from '../models/user.js';
 import { activityFor } from '../models/response.js';
-import { PERMISSIONS, ROLE_DEFINITIONS } from '../config/rbac.js';
+import {
+  createRbacRole,
+  deleteRbacRole,
+  listAdminRbacRoles,
+  updateRbacRole,
+} from '../models/rbac.js';
+import { PERMISSIONS } from '../config/rbac.js';
 import { ApiError } from '../utils/api-error.js';
 import {
+  adminCreateRbacRoleSchema,
   adminCreateUserSchema,
+  adminUpdateRbacRoleSchema,
   adminUpdateUserSchema,
   adminUsersQuery,
   onboarding,
@@ -34,11 +42,44 @@ export async function activity(req, res) {
   res.json(await activityFor(req.account.id));
 }
 
-export function adminRbacInfo(req, res) {
+export async function adminRbacInfo(req, res) {
   res.json({
-    roles: ROLE_DEFINITIONS,
+    roles: await listAdminRbacRoles(),
     permissions: PERMISSIONS,
   });
+}
+
+export async function adminCreateRbacRole(req, res) {
+  const input = adminCreateRbacRoleSchema.parse(req.body);
+  const created = await createRbacRole(input, req.account);
+  res.locals.activityMeta = {
+    roleId: created.id,
+    label: created.label,
+    level: created.level,
+    permissionsCount: created.permissions.length,
+  };
+  res.status(201).json(created);
+}
+
+export async function adminUpdateRbacRole(req, res) {
+  const patch = adminUpdateRbacRoleSchema.parse(req.body);
+  const updated = await updateRbacRole(req.params.id, patch, req.account);
+  res.locals.activityMeta = {
+    roleId: updated.id,
+    label: updated.label,
+    level: updated.level,
+    permissionsCount: updated.permissions.length,
+  };
+  res.json(updated);
+}
+
+export async function adminDeleteRbacRole(req, res) {
+  const deleted = await deleteRbacRole(req.params.id, req.account);
+  res.locals.activityMeta = {
+    roleId: deleted.id,
+    label: deleted.label,
+  };
+  res.json(deleted);
 }
 
 export async function adminListUsers(req, res) {
