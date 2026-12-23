@@ -7,6 +7,9 @@ process.env.ARCI_DATABASE = ':memory:';
 process.env.ARCI_DEMO = '1';
 process.env.ARCI_SEED = '1';
 process.env.ARCI_REVIEWER_EMAILS = '';
+process.env.ARCI_GOOGLE_CLIENT_ID = '';
+process.env.ARCI_GOOGLE_CLIENT_SECRET = '';
+process.env.ARCI_GOOGLE_REDIRECT_URI = '';
 
 const { createApp } = await import('../src/app.js');
 const { db } = await import('../src/database/index.js');

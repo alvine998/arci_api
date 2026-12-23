@@ -83,7 +83,7 @@ Counters live in memory and reset on restart. By default Express uses the socket
 - SQLite creates its schema on startup. Default files are `data/arci-demo.sqlite` and `data/arci.sqlite`. Override the path with `ARCI_DATABASE` locally. Each file is restricted to its initial mode. Existing app data stays untouched.
 - Demo mode inserts the sample accounts and example company survey once. `ARCI_SEED` controls the four public sample surveys and defaults to the demo setting. Turning off seeding leaves existing records in place.
 - For real accounts set `ARCI_DEMO=0`, configure `ARCI_SMTP_URL` and `ARCI_OTP_FROM`, and list reviewer addresses in `ARCI_REVIEWER_EMAILS`. A missing SMTP configuration returns HTTP 503 for OTP delivery. Production mode rejects demo authentication.
-- Google sign-in also requires `ARCI_GOOGLE_CLIENT_ID`, `ARCI_GOOGLE_CLIENT_SECRET` and a registered `ARCI_GOOGLE_REDIRECT_URI` ending in `/api/auth/google/callback`.
+- Google sign-in requires `ARCI_GOOGLE_CLIENT_ID`, `ARCI_GOOGLE_CLIENT_SECRET` and a registered `ARCI_GOOGLE_REDIRECT_URI` ending in `/api/auth/google/callback`. When configured, it works in both live and demo modes alongside the existing demo accounts and `POST /api/auth/google/demo`.
 - Session tokens are stored as hashes and expire after 30 days. OTP codes expire after 10 minutes with five attempts, a one-minute resend delay and up to five deliveries per address per hour. Pending challenges, Google flows and rate limits are process-local. Run a single API instance and request a new code after a restart.
 - When changing client policy text, version or survey enums, update the corresponding files under `src/config` and `src/validators`.
 

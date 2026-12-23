@@ -7,21 +7,22 @@ import { ApiError } from '../utils/api-error.js';
 import { digest, randomToken } from '../utils/crypto.js';
 import { beginOtp } from './otp.js';
 
-const id = process.env.ARCI_GOOGLE_CLIENT_ID;
-const secret = process.env.ARCI_GOOGLE_CLIENT_SECRET;
-const redirect = process.env.ARCI_GOOGLE_REDIRECT_URI;
+const id = process.env.ARCI_GOOGLE_CLIENT_ID?.trim();
+const secret = process.env.ARCI_GOOGLE_CLIENT_SECRET?.trim();
+const redirect = process.env.ARCI_GOOGLE_REDIRECT_URI?.trim();
+const googleConfigured = Boolean(id && secret && redirect);
 const keys = createRemoteJWKSet(
   new URL('https://www.googleapis.com/oauth2/v3/certs'),
 );
 const flowLifetime = 5 * 60_000;
 export const authOptions = {
-  google: !demoMode && Boolean(id && secret && redirect),
+  google: googleConfigured,
   demo: demoMode,
 };
 const flows = new Map();
 
 export function startGoogle() {
-  if (demoMode || !id || !secret || !redirect) {
+  if (!googleConfigured) {
     throw new ApiError(503, 'Masuk dengan Google belum dikonfigurasi.');
   }
   const state = randomToken();
@@ -60,10 +61,7 @@ const tokenResult = z.object({ id_token: z.string() });
 
 export async function googleCallback({ state, code }) {
   if (
-    demoMode ||
-    !id ||
-    !secret ||
-    !redirect ||
+    !googleConfigured ||
     typeof state !== 'string' ||
     !/^[a-f0-9]{64}$/.test(state)
   ) {
