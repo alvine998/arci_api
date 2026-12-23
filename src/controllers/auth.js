@@ -19,7 +19,7 @@ export function options(req, res) {
 
 export async function register(req, res) {
   const { name, email, password } = schema.signup.parse(req.body);
-  if (findUserByEmail(email)) {
+  if (await findUserByEmail(email)) {
     throw new ApiError(409, 'Alamat email ini sudah terdaftar.');
   }
   const challenge = await beginOtp({
@@ -32,7 +32,7 @@ export async function register(req, res) {
 
 export async function login(req, res) {
   const { email, password } = schema.credentials.parse(req.body);
-  const user = findUserByEmail(email);
+  const user = await findUserByEmail(email);
   if (!(await verifyPassword(password, user?.password))) {
     throw new ApiError(
       401,
@@ -42,15 +42,15 @@ export async function login(req, res) {
   res.status(202).json(await beginOtp({ email, accountId: user.id }));
 }
 
-export function logout(req, res) {
+export async function logout(req, res) {
   const hash = tokenHash(req);
-  if (hash) revokeSession(hash);
+  if (hash) await revokeSession(hash);
   res.json({ ok: true });
 }
 
-export function verify(req, res) {
+export async function verify(req, res) {
   const { challengeId, code } = schema.otpVerification.parse(req.body);
-  res.json(verifyOtp(challengeId, code));
+  res.json(await verifyOtp(challengeId, code));
 }
 
 export async function resend(req, res) {

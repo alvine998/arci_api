@@ -150,7 +150,7 @@ export function resendOtp(id) {
   return deliver(id, previous.target);
 }
 
-function consumeOtp(id, code) {
+async function consumeOtp(id, code) {
   const pending = challenges.get(id);
   if (!pending || pending.expires <= Date.now() || pending.attempts <= 0) {
     return null;
@@ -168,10 +168,10 @@ function consumeOtp(id, code) {
   return transaction(() => createSession(pending.target));
 }
 
-function createSession(target) {
+async function createSession(target) {
   let accountId = target.accountId;
   if (!accountId) {
-    const added = addUser({
+    const added = await addUser({
       email: target.email,
       name: target.signupName ?? '',
       password: target.signupPassword,
@@ -180,24 +180,24 @@ function createSession(target) {
     accountId = added?.id;
   } else if (
     target.googleSubject &&
-    !linkGoogle(accountId, target.googleSubject)
+    !(await linkGoogle(accountId, target.googleSubject))
   ) {
     return null;
   }
-  const account = accountId && getAccount(accountId);
+  const account = accountId && (await getAccount(accountId));
   if (!account) {
     return null;
   }
   const token = randomToken();
-  saveSession(digest(token), {
+  await saveSession(digest(token), {
     userId: account.id,
     expires: Date.now() + 30 * 24 * hour,
   });
   return { token, account };
 }
 
-export function verifyOtp(id, code) {
-  const session = consumeOtp(id, code);
+export async function verifyOtp(id, code) {
+  const session = await consumeOtp(id, code);
   if (!session) {
     throw new ApiError(
       401,

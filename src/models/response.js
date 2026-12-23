@@ -1,55 +1,83 @@
-import { db } from '../database/index.js';
+import { isUniqueError, Response, Survey, tx } from '../database/index.js';
 
-const activityQuery = `SELECT r.id, r.surveyId, s.title, r.points, r.createdAt
-  FROM responses r JOIN surveys s ON s.id = r.surveyId WHERE r.userId = ?`;
-
-export function earnedFor(userId, surveyId) {
-  return db
-    .prepare(activityQuery + ' AND r.surveyId = ?')
-    .get(userId, surveyId);
+function parse(value) {
+  return typeof value === 'string' ? JSON.parse(value) : value;
 }
 
-export function activityFor(userId) {
-  return db
-    .prepare(activityQuery + ' ORDER BY r.createdAt DESC, r.id')
-    .all(userId);
+function activity(row) {
+  if (!row) return;
+  const { 'survey.title': title, ...item } = row;
+  return { ...item, title };
 }
 
-export function storeResponse(
+const surveyInclude = { model: Survey, as: 'survey', attributes: ['title'] };
+
+export async function earnedFor(userId, surveyId) {
+  const row = await Response.findOne({
+    where: { userId, surveyId },
+    include: [surveyInclude],
+    ...tx(),
+    raw: true,
+  });
+  return activity(row);
+}
+
+export async function activityFor(userId) {
+  const rows = await Response.findAll({
+    where: { userId },
+    include: [surveyInclude],
+    order: [
+      ['createdAt', 'DESC'],
+      ['id', 'ASC'],
+    ],
+    ...tx(),
+    raw: true,
+  });
+  return rows.map(activity);
+}
+
+export async function storeResponse(
   survey,
   userId,
   { id, answers, profile, createdAt },
 ) {
-  const result = db
-    .prepare(
-      `INSERT INTO responses (id, surveyId, userId, answers, profile, points, createdAt)
-    VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(surveyId, userId) DO NOTHING`,
-    )
-    .run(
-      id,
-      survey.id,
-      userId,
-      JSON.stringify(answers),
-      JSON.stringify(profile),
-      survey.points,
-      createdAt,
+  try {
+    await Response.create(
+      {
+        id,
+        surveyId: survey.id,
+        userId,
+        answers,
+        profile,
+        points: survey.points,
+        createdAt,
+      },
+      tx(),
     );
-  return { item: earnedFor(userId, survey.id), repeated: result.changes === 0 };
+  } catch (error) {
+    if (!isUniqueError(error)) throw error;
+    return { item: await earnedFor(userId, survey.id), repeated: true };
+  }
+  return { item: await earnedFor(userId, survey.id), repeated: false };
 }
 
-export function surveyResults(survey) {
-  const rows = db
-    .prepare(
-      `SELECT id, answers, profile, createdAt FROM responses
-    WHERE surveyId = ? ORDER BY createdAt DESC, id`,
-    )
-    .all(survey.id);
+export async function surveyResults(survey) {
+  const rows = await Response.findAll({
+    where: { surveyId: survey.id },
+    attributes: ['id', 'answers', 'profile', 'createdAt'],
+    order: [
+      ['createdAt', 'DESC'],
+      ['id', 'ASC'],
+    ],
+    ...tx(),
+    raw: true,
+  });
   return {
     survey,
     submissions: rows.map(row => ({
       ...row,
-      answers: JSON.parse(row.answers),
-      profile: JSON.parse(row.profile),
+      answers: parse(row.answers),
+      profile: parse(row.profile),
     })),
   };
 }

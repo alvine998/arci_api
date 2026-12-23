@@ -1,4 +1,20 @@
 services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${ARCI_DB_ROOT_PASSWORD:-arci_root}
+      MYSQL_DATABASE: ${ARCI_DB_NAME:-arci_demo}
+      MYSQL_USER: ${ARCI_DB_USER:-arci}
+      MYSQL_PASSWORD: ${ARCI_DB_PASSWORD:-arci}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   api:
     build: .
     restart: unless-stopped
@@ -9,6 +25,11 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: "4000"
       ARCI_HOST: 0.0.0.0
+      ARCI_DB_HOST: db
+      ARCI_DB_PORT: "3306"
+      ARCI_DB_NAME: ${ARCI_DB_NAME:-arci_demo}
+      ARCI_DB_USER: ${ARCI_DB_USER:-arci}
+      ARCI_DB_PASSWORD: ${ARCI_DB_PASSWORD:-arci}
       ARCI_RATE_API: "${ARCI_RATE_API:-180}"
       ARCI_RATE_AUTH: "${ARCI_RATE_AUTH:-30}"
       ARCI_RATE_WRITES: "${ARCI_RATE_WRITES:-30}"
@@ -23,8 +44,16 @@ services:
       ARCI_GOOGLE_CLIENT_ID: ${ARCI_GOOGLE_CLIENT_ID:-}
       ARCI_GOOGLE_CLIENT_SECRET: ${ARCI_GOOGLE_CLIENT_SECRET:-}
       ARCI_GOOGLE_REDIRECT_URI: ${ARCI_GOOGLE_REDIRECT_URI:-http://localhost:4081/api/auth/google/callback}
-    volumes:
-      - arci-data:/app/data
+      ARCI_R2_ACCOUNT_ID: ${ARCI_R2_ACCOUNT_ID:-}
+      ARCI_R2_ENDPOINT: ${ARCI_R2_ENDPOINT:-}
+      ARCI_R2_ACCESS_KEY_ID: ${ARCI_R2_ACCESS_KEY_ID:-}
+      ARCI_R2_SECRET_ACCESS_KEY: ${ARCI_R2_SECRET_ACCESS_KEY:-}
+      ARCI_R2_BUCKET: ${ARCI_R2_BUCKET:-}
+      ARCI_R2_PUBLIC_URL: ${ARCI_R2_PUBLIC_URL:-}
+      ARCI_UPLOAD_MAX_BYTES: "${ARCI_UPLOAD_MAX_BYTES:-10485760}"
+    depends_on:
+      db:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
@@ -32,4 +61,4 @@ services:
       retries: 3
 
 volumes:
-  arci-data:
+  mysql-data:

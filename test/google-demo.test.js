@@ -4,7 +4,7 @@ import { after, test } from 'node:test';
 
 Object.assign(process.env, {
   NODE_ENV: 'test',
-  ARCI_DATABASE: ':memory:',
+  ARCI_DB_NAME: 'arci_test_google_demo',
   ARCI_DEMO: '1',
   ARCI_SEED: '1',
   ARCI_REVIEWER_EMAILS: '',
@@ -14,12 +14,12 @@ Object.assign(process.env, {
 });
 
 const { createApp } = await import('../src/app.js');
-const { db } = await import('../src/database/index.js');
+const { closeDatabase } = await import('../src/database/index.js');
 const app = await createApp();
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = `http://127.0.0.1:${server.address().port}/api`;
-after(() => server.close(() => db.close()));
+after(() => server.close(() => closeDatabase()));
 
 function post(path, body) {
   return fetch(base + path, {

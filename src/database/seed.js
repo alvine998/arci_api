@@ -35,18 +35,20 @@ const example = {
 
 export async function initializeData() {
   if (seedCatalog) {
-    transaction(() => {
-      for (const survey of seedSurveys) storeSurvey(survey, null);
+    await transaction(async () => {
+      for (const survey of seedSurveys) await storeSurvey(survey, null);
     });
   }
-  if (!demoMode || findUserByEmail('responden@arci.test')) return;
+  if (!demoMode || (await findUserByEmail('responden@arci.test'))) return;
   const password = await hashPassword(demoPassword);
-  transaction(() => {
-    if (!findUserByEmail('responden@arci.test')) insertDemo(password);
+  await transaction(async () => {
+    if (!(await findUserByEmail('responden@arci.test'))) {
+      await insertDemo(password);
+    }
   });
 }
 
-function insertDemo(password) {
+async function insertDemo(password) {
   const date = '2026-01-05T08:00:00.000Z';
   const profiles = [
     {
@@ -91,7 +93,7 @@ function insertDemo(password) {
     },
   ];
   for (const [index, profile] of profiles.entries()) {
-    addUser({
+    await addUser({
       ...profile,
       password,
       phone: `+6200000000${index}`,
@@ -102,7 +104,7 @@ function insertDemo(password) {
     });
   }
 
-  saveApplication({
+  await saveApplication({
     userId: 'demo-individu',
     kind: 'individual',
     fullName: 'Bima Contoh',
@@ -116,7 +118,7 @@ function insertDemo(password) {
     reviewedAt: date,
     reviewerId: 'demo-peninjau',
   });
-  saveApplication({
+  await saveApplication({
     userId: 'demo-perusahaan',
     kind: 'company',
     fullName: 'Tari Contoh',
@@ -130,7 +132,7 @@ function insertDemo(password) {
     reviewedAt: date,
     reviewerId: 'demo-peninjau',
   });
-  saveApplication({
+  await saveApplication({
     userId: 'demo-pemohon',
     kind: 'individual',
     fullName: 'Nadia Contoh',
@@ -143,8 +145,8 @@ function insertDemo(password) {
     submittedAt: date,
     reviewedAt: null,
   });
-  storeSurvey(example, 'demo-perusahaan');
-  storeResponse(example, 'demo-responden', {
+  await storeSurvey(example, 'demo-perusahaan');
+  await storeResponse(example, 'demo-responden', {
     id: 'demo-jawaban',
     answers: ['Angkutan umum'],
     profile: {},

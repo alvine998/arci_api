@@ -1,15 +1,30 @@
-import { db } from '../database/index.js';
+import { col, fn } from 'sequelize';
+import { isUniqueError, Response, Survey, tx } from '../database/index.js';
 
-function surveyFromRow({ ownerId, questions, fields, active, ...survey }) {
+function parse(value) {
+  return typeof value === 'string' ? JSON.parse(value) : value;
+}
+
+function surveyFromRow({
+  ownerId,
+  questions,
+  fields,
+  active,
+  responseCount,
+  ...survey
+}) {
   return {
     ...survey,
-    questions: JSON.parse(questions),
-    fields: JSON.parse(fields),
+    questions: parse(questions),
+    fields: parse(fields),
+    ...(responseCount === undefined
+      ? {}
+      : { responseCount: Number(responseCount) }),
     active: Boolean(active),
   };
 }
 
-export function storeSurvey(survey, ownerId) {
+export async function storeSurvey(survey, ownerId) {
   const {
     id,
     title,
@@ -22,53 +37,68 @@ export function storeSurvey(survey, ownerId) {
     active,
     createdAt,
   } = survey;
-  db.prepare(
-    `INSERT INTO surveys (id, ownerId, title, description, category, publisher, points, questions, fields, active, createdAt)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
-  ).run(
-    id,
-    ownerId,
-    title,
-    description,
-    category,
-    publisher,
-    points,
-    JSON.stringify(questions),
-    JSON.stringify(fields),
-    Number(active),
-    createdAt,
-  );
+  try {
+    await Survey.create(
+      {
+        id,
+        ownerId,
+        title,
+        description,
+        category,
+        publisher,
+        points,
+        questions,
+        fields,
+        active: Boolean(active),
+        createdAt,
+      },
+      tx(),
+    );
+  } catch (error) {
+    if (!isUniqueError(error)) throw error;
+  }
 }
 
-export function findSurvey(id) {
-  const row = db.prepare('SELECT * FROM surveys WHERE id = ?').get(id);
+export async function findSurvey(id) {
+  const row = await Survey.findByPk(id, { ...tx(), raw: true });
   if (row) return { survey: surveyFromRow(row), ownerId: row.ownerId };
 }
 
-export function publishedSurveys() {
-  return db
-    .prepare(
-      'SELECT * FROM surveys WHERE active = 1 ORDER BY createdAt DESC, id',
-    )
-    .all()
-    .map(surveyFromRow);
+export async function publishedSurveys() {
+  const rows = await Survey.findAll({
+    where: { active: true },
+    order: [
+      ['createdAt', 'DESC'],
+      ['id', 'ASC'],
+    ],
+    ...tx(),
+    raw: true,
+  });
+  return rows.map(surveyFromRow);
 }
 
-export function ownedSurveys(ownerId) {
-  return db
-    .prepare(
-      `SELECT surveys.*, (SELECT COUNT(*) FROM responses WHERE surveyId = surveys.id) AS responseCount
-    FROM surveys WHERE ownerId = ? ORDER BY createdAt DESC, id`,
-    )
-    .all(ownerId)
-    .map(surveyFromRow);
+export async function ownedSurveys(ownerId) {
+  const rows = await Survey.findAll({
+    where: { ownerId },
+    attributes: {
+      include: [[fn('COUNT', col('responses.id')), 'responseCount']],
+    },
+    include: [{ model: Response, as: 'responses', attributes: [] }],
+    group: ['Survey.id'],
+    order: [
+      ['createdAt', 'DESC'],
+      ['id', 'ASC'],
+    ],
+    ...tx(),
+    raw: true,
+  });
+  return rows.map(surveyFromRow);
 }
 
-export function setActive(id, ownerId, active) {
-  const row = db
-    .prepare(
-      'UPDATE surveys SET active = ? WHERE id = ? AND ownerId = ? RETURNING *',
-    )
-    .get(Number(active), id, ownerId);
-  if (row) return surveyFromRow(row);
+export async function setActive(id, ownerId, active) {
+  const row = await Survey.findOne({ where: { id, ownerId }, ...tx(), raw: true });
+  if (!row) return;
+  const next = Boolean(active);
+  await Survey.update({ active: next }, { where: { id, ownerId }, ...tx() });
+  return surveyFromRow({ ...row, active: next });
 }

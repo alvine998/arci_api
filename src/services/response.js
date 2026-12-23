@@ -2,12 +2,12 @@ import { earnedFor, storeResponse } from '../models/response.js';
 import { findSurvey } from '../models/survey.js';
 import { ApiError } from '../utils/api-error.js';
 
-export function recordResponse(surveyId, account, input) {
-  const earned = earnedFor(account.id, surveyId);
+export async function recordResponse(surveyId, account, input) {
+  const earned = await earnedFor(account.id, surveyId);
   if (earned) {
     return { item: earned, repeated: true };
   }
-  const entry = findSurvey(surveyId);
+  const entry = await findSurvey(surveyId);
   if (!entry?.survey.active) {
     throw new ApiError(404, 'Survei ini sudah ditutup.');
   }
@@ -41,7 +41,7 @@ export function recordResponse(surveyId, account, input) {
     }
     profile[field] = value;
   }
-  return storeResponse(survey, account.id, {
+  return await storeResponse(survey, account.id, {
     id: crypto.randomUUID(),
     answers: input.answers,
     profile,

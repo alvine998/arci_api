@@ -20,7 +20,7 @@ test('registrasi memerlukan OTP dan profil, lalu akses pembuat survei memerlukan
     role: 'company',
   });
   assert.equal(registration.demoCode, '123456');
-  assert.equal(findUserByEmail('ratna@arci.test'), undefined);
+  assert.equal(await findUserByEmail('ratna@arci.test'), undefined);
   await request('POST', '/auth/otp/verify', 401, {
     challengeId: registration.challengeId,
     code: '654321',

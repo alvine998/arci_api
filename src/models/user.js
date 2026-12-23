@@ -1,23 +1,29 @@
 import { randomUUID } from 'node:crypto';
-import { db } from '../database/index.js';
+import { isUniqueError, tx, User } from '../database/index.js';
 import { canReview } from '../config/index.js';
 import { POLICY_VERSION } from '../config/policies.js';
 
-export function findUserByEmail(email) {
-  return db
-    .prepare(
-      'SELECT id, email, password, googleSubject FROM users WHERE email = ?',
-    )
-    .get(email);
+export async function findUserByEmail(email) {
+  const row = await User.findOne({
+    where: { email: email.toLowerCase() },
+    attributes: ['id', 'email', 'password', 'googleSubject'],
+    ...tx(),
+    raw: true,
+  });
+  return row ?? undefined;
 }
 
-export function findUserByGoogleSubject(subject) {
-  return db
-    .prepare('SELECT id, email FROM users WHERE googleSubject = ?')
-    .get(subject);
+export async function findUserByGoogleSubject(subject) {
+  const row = await User.findOne({
+    where: { googleSubject: subject },
+    attributes: ['id', 'email'],
+    ...tx(),
+    raw: true,
+  });
+  return row ?? undefined;
 }
 
-export function addUser({
+export async function addUser({
   id = randomUUID(),
   name,
   email,
@@ -32,78 +38,93 @@ export function addUser({
   termsVersion = '',
   consentedAt = null,
 }) {
-  return db
-    .prepare(
-      `INSERT INTO users
-    (id, name, email, password, googleSubject, role, company, city, phone, gender, privacyVersion, termsVersion, consentedAt)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT DO NOTHING RETURNING id`,
-    )
-    .get(
-      id,
-      name,
-      email,
-      password,
-      googleSubject,
-      role,
-      company,
-      city,
-      phone,
-      gender,
-      privacyVersion,
-      termsVersion,
-      consentedAt,
+  try {
+    const created = await User.create(
+      {
+        id,
+        name,
+        email: email.toLowerCase(),
+        password,
+        googleSubject,
+        role,
+        company,
+        city,
+        phone,
+        gender,
+        privacyVersion,
+        termsVersion,
+        consentedAt,
+      },
+      tx(),
     );
+    return { id: created.id };
+  } catch (error) {
+    if (isUniqueError(error)) return undefined;
+    throw error;
+  }
 }
 
-export function getAccount(id) {
-  const row = db
-    .prepare(
-      `SELECT id, name, email, role, company, city, phone, gender,
-    (phone <> '' AND gender <> '' AND consentedAt IS NOT NULL AND privacyVersion = ? AND termsVersion = ?) AS profileComplete
-    FROM users WHERE id = ?`,
-    )
-    .get(POLICY_VERSION, POLICY_VERSION, id);
+export async function getAccount(id) {
+  const row = await User.findByPk(id, { ...tx(), raw: true });
   if (!row) return;
   return {
-    ...row,
-    profileComplete: Boolean(row.profileComplete),
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    company: row.company,
+    city: row.city,
+    phone: row.phone,
+    gender: row.gender,
+    profileComplete: Boolean(
+      row.phone &&
+        row.gender &&
+        row.consentedAt &&
+        row.privacyVersion === POLICY_VERSION &&
+        row.termsVersion === POLICY_VERSION,
+    ),
     canReview: canReview(row.email),
   };
 }
 
-export function completeProfile(id, { name, phone, gender }) {
-  db.prepare(
-    `UPDATE users SET name = ?, phone = ?, gender = ?, privacyVersion = ?, termsVersion = ?, consentedAt = ?
-    WHERE id = ?`,
-  ).run(
-    name,
-    phone,
-    gender,
-    POLICY_VERSION,
-    POLICY_VERSION,
-    new Date().toISOString(),
-    id,
+export async function completeProfile(id, { name, phone, gender }) {
+  await User.update(
+    {
+      name,
+      phone,
+      gender,
+      privacyVersion: POLICY_VERSION,
+      termsVersion: POLICY_VERSION,
+      consentedAt: new Date().toISOString(),
+    },
+    { where: { id }, ...tx() },
   );
   return getAccount(id);
 }
 
-export function updateProfile(id, { name, city }) {
-  db.prepare('UPDATE users SET name = ?, city = ? WHERE id = ?').run(
-    name,
-    city,
-    id,
-  );
+export async function updateProfile(id, { name, city }) {
+  await User.update({ name, city }, { where: { id }, ...tx() });
   return getAccount(id);
 }
 
-export function linkGoogle(id, subject) {
-  return (
-    db
-      .prepare(
-        `UPDATE OR IGNORE users SET googleSubject = ?
-    WHERE id = ? AND (googleSubject IS NULL OR googleSubject = ?)`,
-      )
-      .run(subject, id, subject).changes === 1
-  );
+export async function linkGoogle(id, subject) {
+  try {
+    const user = await User.findOne({
+      where: { id },
+      attributes: ['googleSubject'],
+      ...tx(),
+      raw: true,
+    });
+    if (!user) return false;
+    if (user.googleSubject === subject) return true;
+    if (user.googleSubject !== null) return false;
+    const [affected] = await User.update(
+      { googleSubject: subject },
+      { where: { id, googleSubject: null }, ...tx() },
+    );
+    return affected === 1;
+  } catch (error) {
+    if (isUniqueError(error)) return false;
+    throw error;
+  }
 }

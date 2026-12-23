@@ -10,9 +10,9 @@ export function tokenHash(req) {
   return token && digest(token);
 }
 
-export function requireSession(req, res, next) {
+export async function requireSession(req, res, next) {
   const hash = tokenHash(req);
-  const account = hash && accountFromSession(hash);
+  const account = hash && (await accountFromSession(hash));
   if (!account) throw new ApiError(401, 'Masuk untuk melanjutkan.');
   req.account = account;
   return limitAccountWrites(req, res, next);

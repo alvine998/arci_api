@@ -12,23 +12,23 @@ import { recordResponse } from '../services/response.js';
 import { ApiError } from '../utils/api-error.js';
 import { draft, submission, visibility } from '../validators/survey.js';
 
-export function catalog(req, res) {
-  res.json(publishedSurveys());
+export async function catalog(req, res) {
+  res.json(await publishedSurveys());
 }
 
-export function respond(req, res) {
+export async function respond(req, res) {
   const input = submission.parse(req.body);
-  const { item, repeated } = transaction(() =>
+  const { item, repeated } = await transaction(() =>
     recordResponse(req.params.id, req.account, input),
   );
   res.status(repeated ? 200 : 201).json(item);
 }
 
-export function studio(req, res) {
-  res.json(ownedSurveys(req.account.id));
+export async function studio(req, res) {
+  res.json(await ownedSurveys(req.account.id));
 }
 
-export function publish(req, res) {
+export async function publish(req, res) {
   const account = req.account;
   const input = draft.parse(req.body);
   const survey = {
@@ -39,21 +39,21 @@ export function publish(req, res) {
     active: true,
     createdAt: new Date().toISOString(),
   };
-  storeSurvey(survey, account.id);
+  await storeSurvey(survey, account.id);
   res.status(201).json(survey);
 }
 
-export function results(req, res) {
-  const entry = findSurvey(req.params.id);
+export async function results(req, res) {
+  const entry = await findSurvey(req.params.id);
   if (!entry || entry.ownerId !== req.account.id) {
     throw new ApiError(404, 'Survei tidak ditemukan.');
   }
-  res.json(surveyResults(entry.survey));
+  res.json(await surveyResults(entry.survey));
 }
 
-export function toggle(req, res) {
+export async function toggle(req, res) {
   const { active } = visibility.parse(req.body);
-  const survey = setActive(req.params.id, req.account.id, active);
+  const survey = await setActive(req.params.id, req.account.id, active);
   if (!survey) throw new ApiError(404, 'Survei tidak ditemukan.');
   res.json(survey);
 }

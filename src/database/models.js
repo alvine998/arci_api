@@ -1,0 +1,229 @@
+import { DataTypes, Model } from 'sequelize';
+
+// Sequelize mutates attribute definitions, so each model needs its own copy.
+const primaryKey = () => ({
+  type: DataTypes.STRING(64),
+  primaryKey: true,
+  allowNull: false,
+});
+const timestamp = () => DataTypes.STRING(40);
+
+export function defineModels(sequelize) {
+  class Settings extends Model {}
+  Settings.init(
+    {
+      key: primaryKey(),
+      value: { type: DataTypes.STRING(32), allowNull: false },
+    },
+    { sequelize, modelName: 'Settings', tableName: 'settings' },
+  );
+
+  class User extends Model {}
+  User.init(
+    {
+      id: primaryKey(),
+      name: { type: DataTypes.STRING(80), allowNull: false },
+      email: { type: DataTypes.STRING(254), allowNull: false, unique: true },
+      password: { type: DataTypes.STRING(255), allowNull: true },
+      googleSubject: {
+        type: DataTypes.STRING(255),
+        allowNull: true,
+        unique: true,
+      },
+      role: {
+        type: DataTypes.ENUM('respondent', 'individual', 'company'),
+        allowNull: false,
+        defaultValue: 'respondent',
+      },
+      company: {
+        type: DataTypes.STRING(120),
+        allowNull: false,
+        defaultValue: '',
+      },
+      city: { type: DataTypes.STRING(100), allowNull: false, defaultValue: '' },
+      phone: { type: DataTypes.STRING(30), allowNull: false, defaultValue: '' },
+      gender: { type: DataTypes.STRING(20), allowNull: false, defaultValue: '' },
+      privacyVersion: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        defaultValue: '',
+      },
+      termsVersion: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        defaultValue: '',
+      },
+      consentedAt: { type: timestamp(), allowNull: true },
+    },
+    { sequelize, modelName: 'User', tableName: 'users' },
+  );
+
+  class Session extends Model {}
+  Session.init(
+    {
+      tokenHash: primaryKey(),
+      userId: {
+        type: DataTypes.STRING(64),
+        allowNull: false,
+        references: { model: 'users', key: 'id' },
+        onDelete: 'CASCADE',
+        onUpdate: 'CASCADE',
+      },
+      expires: { type: DataTypes.BIGINT, allowNull: false },
+    },
+    {
+      sequelize,
+      modelName: 'Session',
+      tableName: 'sessions',
+      indexes: [{ name: 'sessions_expiry', fields: ['expires'] }],
+    },
+  );
+
+  class Application extends Model {}
+  Application.init(
+    {
+      userId: {
+        ...primaryKey(),
+        references: { model: 'users', key: 'id' },
+        onUpdate: 'CASCADE',
+      },
+      kind: {
+        type: DataTypes.ENUM('individual', 'company'),
+        allowNull: false,
+      },
+      fullName: { type: DataTypes.STRING(100), allowNull: false },
+      company: {
+        type: DataTypes.STRING(120),
+        allowNull: false,
+        defaultValue: '',
+      },
+      registrationNumber: {
+        type: DataTypes.STRING(64),
+        allowNull: false,
+        defaultValue: '',
+      },
+      referenceUrl: { type: DataTypes.STRING(300), allowNull: false },
+      purpose: { type: DataTypes.TEXT, allowNull: false },
+      status: {
+        type: DataTypes.ENUM('pending', 'approved', 'rejected'),
+        allowNull: false,
+      },
+      reviewNote: {
+        type: DataTypes.STRING(400),
+        allowNull: false,
+        defaultValue: '',
+      },
+      reviewerId: {
+        type: DataTypes.STRING(64),
+        allowNull: true,
+        references: { model: 'users', key: 'id' },
+        onDelete: 'SET NULL',
+        onUpdate: 'CASCADE',
+      },
+      submittedAt: { type: timestamp(), allowNull: false },
+      reviewedAt: { type: timestamp(), allowNull: true },
+    },
+    { sequelize, modelName: 'Application', tableName: 'applications' },
+  );
+
+  class Survey extends Model {}
+  Survey.init(
+    {
+      id: primaryKey(),
+      ownerId: {
+        type: DataTypes.STRING(64),
+        allowNull: true,
+        references: { model: 'users', key: 'id' },
+        onDelete: 'SET NULL',
+        onUpdate: 'CASCADE',
+      },
+      title: { type: DataTypes.STRING(90), allowNull: false },
+      description: { type: DataTypes.STRING(600), allowNull: false },
+      category: { type: DataTypes.STRING(40), allowNull: false },
+      publisher: { type: DataTypes.STRING(120), allowNull: false },
+      points: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        validate: { min: 1, max: 10000 },
+      },
+      questions: { type: DataTypes.JSON, allowNull: false },
+      fields: { type: DataTypes.JSON, allowNull: false },
+      active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+      createdAt: { type: timestamp(), allowNull: false },
+    },
+    {
+      sequelize,
+      modelName: 'Survey',
+      tableName: 'surveys',
+      indexes: [
+        {
+          name: 'surveys_owner',
+          fields: ['ownerId', { name: 'createdAt', order: 'DESC' }],
+        },
+        {
+          name: 'surveys_catalog',
+          fields: ['active', { name: 'createdAt', order: 'DESC' }],
+        },
+      ],
+    },
+  );
+
+  class Response extends Model {}
+  Response.init(
+    {
+      id: primaryKey(),
+      surveyId: {
+        type: DataTypes.STRING(64),
+        allowNull: false,
+        references: { model: 'surveys', key: 'id' },
+        onDelete: 'CASCADE',
+        onUpdate: 'CASCADE',
+      },
+      userId: {
+        type: DataTypes.STRING(64),
+        allowNull: false,
+        references: { model: 'users', key: 'id' },
+        onDelete: 'CASCADE',
+        onUpdate: 'CASCADE',
+      },
+      answers: { type: DataTypes.JSON, allowNull: false },
+      profile: { type: DataTypes.JSON, allowNull: false },
+      points: { type: DataTypes.INTEGER, allowNull: false },
+      createdAt: { type: timestamp(), allowNull: false },
+    },
+    {
+      sequelize,
+      modelName: 'Response',
+      tableName: 'responses',
+      indexes: [
+        {
+          name: 'responses_survey_user',
+          unique: true,
+          fields: ['surveyId', 'userId'],
+        },
+        {
+          name: 'responses_activity',
+          fields: ['userId', { name: 'createdAt', order: 'DESC' }],
+        },
+      ],
+    },
+  );
+
+  Application.belongsTo(User, {
+    foreignKey: 'userId',
+    as: 'applicant',
+    constraints: false,
+  });
+  Response.belongsTo(Survey, {
+    foreignKey: 'surveyId',
+    as: 'survey',
+    constraints: false,
+  });
+  Survey.hasMany(Response, {
+    foreignKey: 'surveyId',
+    as: 'responses',
+    constraints: false,
+  });
+
+  return { Settings, User, Session, Application, Survey, Response };
+}

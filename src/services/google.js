@@ -108,8 +108,8 @@ export async function googleCallback({ state, code }) {
     ) {
       throw new ApiError(401, 'Identitas Google tidak dapat diverifikasi.');
     }
-    const linked = findUserByGoogleSubject(subject);
-    const existing = findUserByEmail(email);
+    const linked = await findUserByGoogleSubject(subject);
+    const existing = await findUserByEmail(email);
     if (
       !linked &&
       existing?.googleSubject &&
@@ -162,12 +162,12 @@ export function pollGoogle(token) {
   return { status: 'ready', challenge: flow.result };
 }
 
-export function demoGoogle() {
+export async function demoGoogle() {
   if (!demoMode) {
     throw new ApiError(404, 'Simulasi Google hanya tersedia dalam mode demo.');
   }
   const email = 'google@arci.test';
-  const account = findUserByEmail(email);
+  const account = await findUserByEmail(email);
   return beginOtp({
     email,
     accountId: account?.id,

@@ -38,9 +38,18 @@ if (demoMode && env.NODE_ENV === 'production') {
 }
 export const seedCatalog =
   flag.parse(env.ARCI_SEED ?? (demoMode ? '1' : '0')) === '1';
-export const databasePath =
-  env.ARCI_DATABASE ||
-  (demoMode ? 'data/arci-demo.sqlite' : 'data/arci.sqlite');
+export const database = {
+  host: env.ARCI_DB_HOST || '127.0.0.1',
+  port: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .parse(env.ARCI_DB_PORT ?? 3306),
+  name: env.ARCI_DB_NAME || (demoMode ? 'arci_demo' : 'arci'),
+  user: env.ARCI_DB_USER || 'root',
+  password: env.ARCI_DB_PASSWORD ?? '',
+};
 export const demoPassword = 'ContohArci2468';
 export const demoCode = '123456';
 export const demoReviewer = 'peninjau@arci.test';
@@ -52,3 +61,28 @@ const reviewers = new Set(
 );
 if (demoMode) reviewers.add(demoReviewer);
 export const canReview = email => reviewers.has(email);
+
+const r2AccountId = env.ARCI_R2_ACCOUNT_ID?.trim() || '';
+const r2Endpoint =
+  env.ARCI_R2_ENDPOINT?.trim() ||
+  (r2AccountId ? `https://${r2AccountId}.r2.cloudflarestorage.com` : '');
+const r2PublicUrl = (env.ARCI_R2_PUBLIC_URL?.trim() || '').replace(/\/+$/, '');
+export const r2 = {
+  endpoint: r2Endpoint,
+  accessKeyId: env.ARCI_R2_ACCESS_KEY_ID?.trim() || '',
+  secretAccessKey: env.ARCI_R2_SECRET_ACCESS_KEY?.trim() || '',
+  bucket: env.ARCI_R2_BUCKET?.trim() || '',
+  publicUrl: r2PublicUrl,
+  maxFileSize: z.coerce
+    .number()
+    .int()
+    .positive()
+    .parse(env.ARCI_UPLOAD_MAX_BYTES ?? 10 * 1024 * 1024),
+};
+r2.configured = Boolean(
+  r2.endpoint &&
+    r2.accessKeyId &&
+    r2.secretAccessKey &&
+    r2.bucket &&
+    r2.publicUrl,
+);

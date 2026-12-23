@@ -4,7 +4,7 @@ import { after, test } from 'node:test';
 
 Object.assign(process.env, {
   NODE_ENV: 'test',
-  ARCI_DATABASE: ':memory:',
+  ARCI_DB_NAME: 'arci_test_live',
   ARCI_DEMO: '0',
   ARCI_SEED: '0',
   ARCI_SMTP_URL: '',
@@ -14,12 +14,12 @@ Object.assign(process.env, {
   ARCI_GOOGLE_REDIRECT_URI: 'http://localhost:4000/api/auth/google/callback',
 });
 const { createApp } = await import('../src/app.js');
-const { db } = await import('../src/database/index.js');
+const { closeDatabase, User } = await import('../src/database/index.js');
 const app = await createApp();
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = `http://127.0.0.1:${server.address().port}/api`;
-after(() => server.close(() => db.close()));
+after(() => server.close(() => closeDatabase()));
 
 function post(path, body) {
   return fetch(base + path, {
@@ -43,10 +43,7 @@ test('live mode has no demo data or OTP fallback without SMTP', async () => {
   });
   assert.equal(signup.status, 503);
   assert.ok(!('demoCode' in (await signup.json())));
-  assert.equal(
-    db.prepare('SELECT COUNT(*) AS count FROM users').get().count,
-    0,
-  );
+  assert.equal(await User.count(), 0);
 });
 
 test('Google state, polling and cancellation work without contacting Google', async () => {

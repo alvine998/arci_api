@@ -1,17 +1,18 @@
 # Arci API
 
-Express 5 backend for the React Native and web clients in `../arci_app`. It implements the app's existing JSON contract and Indonesian error messages. Node.js 22.13+ includes the SQLite driver. Node 22 can print an experimental SQLite warning.
+Express 5 backend for the React Native and web clients in `../arci_app`. It implements the app's existing JSON contract and Indonesian error messages. Data is stored in MySQL 8+ using Sequelize and the `mysql2` driver.
 
 ## Run locally
 
-From `arci_api` run the following commands.
+Ensure MySQL is running, create a database (for example `CREATE DATABASE arci_demo CHARACTER SET utf8mb4;`), then from `arci_api` run:
 
 ```sh
 npm ci
+cp .env.example .env   # set ARCI_DB_USER / ARCI_DB_PASSWORD and ARCI_DB_NAME
 npm start
 ```
 
-The API listens at [http://127.0.0.1:4000/api](http://127.0.0.1:4000/api/health). Run `npm run dev` for automatic restarts and `npm test` for isolated HTTP tests. Copy `.env.example` to `.env` to override defaults.
+The API listens at [http://127.0.0.1:4000/api](http://127.0.0.1:4000/api/health). Run `npm run dev` for automatic restarts and `npm test` for isolated HTTP tests. Each test file creates and drops its own `arci_test_*` MySQL database, so the MySQL user needs `CREATE` and `DROP` privileges for test runs.
 
 ```sh
 curl http://127.0.0.1:4000/api/health
@@ -57,7 +58,7 @@ Paths below are relative to `/api`. JSON errors contain `error` and may include 
 | Public | `GET /health`, `GET /surveys`, `GET /auth/options` |
 | Password and OTP | `POST /register`, `POST /login`, `POST /auth/otp/verify`, `POST /auth/otp/resend`, `POST /logout` |
 | Google | `POST /auth/google/start`, `GET /auth/google/callback`, `POST /auth/google/status`, `POST /auth/google/demo` (demo only) |
-| Signed in | `GET /account`, `PUT /account/onboarding` |
+| Signed in | `GET /account`, `PUT /account/onboarding`, `POST /uploads` |
 | Completed profile | `PATCH /account`, `GET /activity`, `POST /surveys/:id/responses`, `GET /surveyor/application`, `POST /surveyor/application` |
 | Reviewer | `GET /review/applications`, `PATCH /review/applications/:userId` |
 | Approved creator | `GET /studio`, `POST /studio`, `GET /studio/:id`, `PATCH /studio/:id` |
@@ -80,10 +81,11 @@ Counters live in memory and reset on restart. By default Express uses the socket
 
 ## Data and live authentication
 
-- SQLite creates its schema on startup. Default files are `data/arci-demo.sqlite` and `data/arci.sqlite`. Override the path with `ARCI_DATABASE` locally. Each file is restricted to its initial mode. Existing app data stays untouched.
+- Sequelize creates the MySQL schema on startup (`sync()` without dropping tables). Default database names are `arci_demo` and `arci`; configure the connection with `ARCI_DB_HOST`, `ARCI_DB_PORT`, `ARCI_DB_NAME`, `ARCI_DB_USER` and `ARCI_DB_PASSWORD`. Each database is restricted to its initial mode. Existing app data stays untouched.
 - Demo mode inserts the sample accounts and example company survey once. `ARCI_SEED` controls the four public sample surveys and defaults to the demo setting. Turning off seeding leaves existing records in place.
 - For real accounts set `ARCI_DEMO=0`, configure `ARCI_SMTP_URL` and `ARCI_OTP_FROM`, and list reviewer addresses in `ARCI_REVIEWER_EMAILS`. A missing SMTP configuration returns HTTP 503 for OTP delivery. Production mode rejects demo authentication.
 - Google sign-in requires `ARCI_GOOGLE_CLIENT_ID`, `ARCI_GOOGLE_CLIENT_SECRET` and a registered `ARCI_GOOGLE_REDIRECT_URI` ending in `/api/auth/google/callback`. When configured, it works in both live and demo modes alongside the existing demo accounts and `POST /api/auth/google/demo`.
+- File and image uploads (`POST /api/uploads`) accept `multipart/form-data` with a `file` field and optional `folder` field (default `uploads`), store objects in Cloudflare R2, and return `{ key, url, contentType, size, originalName }`. Configure `ARCI_R2_ACCOUNT_ID` (or `ARCI_R2_ENDPOINT`), `ARCI_R2_ACCESS_KEY_ID`, `ARCI_R2_SECRET_ACCESS_KEY`, `ARCI_R2_BUCKET`, and `ARCI_R2_PUBLIC_URL`. Optional `ARCI_UPLOAD_MAX_BYTES` defaults to 10 MB.
 - Session tokens are stored as hashes and expire after 30 days. OTP codes expire after 10 minutes with five attempts, a one-minute resend delay and up to five deliveries per address per hour. Pending challenges, Google flows and rate limits are process-local. Run a single API instance and request a new code after a restart.
 - When changing client policy text, version or survey enums, update the corresponding files under `src/config` and `src/validators`.
 
@@ -94,4 +96,4 @@ docker compose up -d --build
 docker compose down
 ```
 
-Compose publishes port 4081 on loopback (`http://127.0.0.1:4081/api`), mapped to container port 4000, and mounts the named volume `arci-data` at `/app/data`. Override the published port with `PORT`. The volume is separate from the local database files. Compose defaults to development mode. For production set `NODE_ENV=production` and `ARCI_DEMO=0`, configure SMTP and use HTTPS at your reverse proxy.
+Compose starts a `mysql:8.4` service with the named volume `mysql-data` and waits for its health check before starting the API. It publishes port 4081 on loopback (`http://127.0.0.1:4081/api`), mapped to container port 4000. Override the published port with `PORT`, and database credentials with `ARCI_DB_NAME`, `ARCI_DB_USER`, `ARCI_DB_PASSWORD` and `ARCI_DB_ROOT_PASSWORD`. Compose defaults to development mode. For production set `NODE_ENV=production` and `ARCI_DEMO=0`, configure SMTP, use strong database passwords and use HTTPS at your reverse proxy.

@@ -1,23 +1,59 @@
-import { db, transaction } from '../database/index.js';
+import { literal } from 'sequelize';
+import {
+  Application,
+  isUniqueError,
+  transaction,
+  tx,
+  User,
+} from '../database/index.js';
 
-const selectApplication = `SELECT a.userId, u.email, a.kind, a.fullName, a.company,
-  a.registrationNumber, a.referenceUrl, a.purpose, a.status, a.reviewNote, a.submittedAt, a.reviewedAt
-  FROM applications a JOIN users u ON u.id = a.userId`;
+const viewAttributes = [
+  'userId',
+  'kind',
+  'fullName',
+  'company',
+  'registrationNumber',
+  'referenceUrl',
+  'purpose',
+  'status',
+  'reviewNote',
+  'submittedAt',
+  'reviewedAt',
+];
+const applicant = { model: User, as: 'applicant', attributes: ['email'] };
 
-export function getApplication(userId) {
-  return db.prepare(selectApplication + ' WHERE a.userId = ?').get(userId);
+function view(row) {
+  if (!row) return;
+  const { 'applicant.email': email, ...application } = row;
+  return { ...application, email };
 }
 
-export function listApplications() {
-  return db
-    .prepare(
-      selectApplication +
-        " ORDER BY (a.status = 'pending') DESC, a.submittedAt DESC",
-    )
-    .all();
+export async function getApplication(userId) {
+  const row = await Application.findOne({
+    where: { userId },
+    attributes: viewAttributes,
+    include: [applicant],
+    ...tx(),
+    raw: true,
+  });
+  return view(row);
 }
 
-export function saveApplication({
+export async function listApplications() {
+  const rows = await Application.findAll({
+    attributes: viewAttributes,
+    include: [applicant],
+    order: [
+      [literal("`Application`.`status` = 'pending'"), 'DESC'],
+      ['submittedAt', 'DESC'],
+    ],
+    ...tx(),
+    raw: true,
+  });
+  return rows.map(view);
+}
+
+export async function saveApplication({
   userId,
   kind,
   fullName,
@@ -31,51 +67,77 @@ export function saveApplication({
   reviewedAt = null,
   reviewerId = null,
 }) {
-  const result = db
-    .prepare(
-      `INSERT INTO applications
-    (userId, kind, fullName, company, registrationNumber, referenceUrl, purpose, status,
-      reviewNote, submittedAt, reviewedAt, reviewerId)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(userId) DO UPDATE SET
-      kind = excluded.kind, fullName = excluded.fullName, company = excluded.company,
-      registrationNumber = excluded.registrationNumber, referenceUrl = excluded.referenceUrl,
-      purpose = excluded.purpose, status = 'pending', reviewNote = '', submittedAt = excluded.submittedAt,
-      reviewedAt = NULL, reviewerId = NULL
-    WHERE applications.status = 'rejected'`,
-    )
-    .run(
-      userId,
-      kind,
-      fullName,
-      company,
-      registrationNumber,
-      referenceUrl,
-      purpose,
-      status,
-      reviewNote,
-      submittedAt,
-      reviewedAt,
-      reviewerId,
+  return transaction(async () => {
+    const existing = await Application.findOne({
+      where: { userId },
+      attributes: ['status'],
+      ...tx(),
+      raw: true,
+    });
+    if (!existing) {
+      try {
+        await Application.create(
+          {
+            userId,
+            kind,
+            fullName,
+            company,
+            registrationNumber,
+            referenceUrl,
+            purpose,
+            status,
+            reviewNote,
+            submittedAt,
+            reviewedAt,
+            reviewerId,
+          },
+          tx(),
+        );
+      } catch (error) {
+        if (isUniqueError(error)) return;
+        throw error;
+      }
+      return getApplication(userId);
+    }
+    if (existing.status !== 'rejected') return;
+    const [affected] = await Application.update(
+      {
+        kind,
+        fullName,
+        company,
+        registrationNumber,
+        referenceUrl,
+        purpose,
+        status: 'pending',
+        reviewNote: '',
+        submittedAt,
+        reviewedAt: null,
+        reviewerId: null,
+      },
+      { where: { userId, status: 'rejected' }, ...tx() },
     );
-  if (result.changes) return getApplication(userId);
+    if (!affected) return;
+    return getApplication(userId);
+  });
 }
 
-export function reviewApplication(userId, reviewerId, { status, note }) {
-  return transaction(() => {
-    const result = db
-      .prepare(
-        `UPDATE applications SET status = ?, reviewNote = ?, reviewerId = ?, reviewedAt = ?
-      WHERE userId = ? AND status = 'pending'`,
-      )
-      .run(status, note, reviewerId, new Date().toISOString(), userId);
-    if (!result.changes) return;
-    const application = getApplication(userId);
+export async function reviewApplication(userId, reviewerId, { status, note }) {
+  return transaction(async () => {
+    const [affected] = await Application.update(
+      {
+        status,
+        reviewNote: note,
+        reviewerId,
+        reviewedAt: new Date().toISOString(),
+      },
+      { where: { userId, status: 'pending' }, ...tx() },
+    );
+    if (!affected) return;
+    const application = await getApplication(userId);
     if (status === 'approved') {
-      db.prepare('UPDATE users SET role = ?, company = ? WHERE id = ?').run(
-        application.kind,
-        application.company,
-        userId,
+      await User.update(
+        { role: application.kind, company: application.company },
+        { where: { id: userId }, ...tx() },
       );
     }
     return application;

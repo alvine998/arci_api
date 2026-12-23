@@ -6,14 +6,14 @@ export function account(req, res) {
   res.json(req.account);
 }
 
-export function onboard(req, res) {
-  res.json(completeProfile(req.account.id, onboarding.parse(req.body)));
+export async function onboard(req, res) {
+  res.json(await completeProfile(req.account.id, onboarding.parse(req.body)));
 }
 
-export function update(req, res) {
-  res.json(updateProfile(req.account.id, profile.parse(req.body)));
+export async function update(req, res) {
+  res.json(await updateProfile(req.account.id, profile.parse(req.body)));
 }
 
-export function activity(req, res) {
-  res.json(activityFor(req.account.id));
+export async function activity(req, res) {
+  res.json(await activityFor(req.account.id));
 }

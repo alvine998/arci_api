@@ -1,41 +1,96 @@
-import { mkdirSync, readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { databasePath, demoMode } from '../config/index.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { Sequelize, UniqueConstraintError } from 'sequelize';
+import { database, demoMode } from '../config/index.js';
+import { defineModels } from './models.js';
 
-if (databasePath !== ':memory:') {
-  mkdirSync(dirname(databasePath), { recursive: true, mode: 0o700 });
+const { host, port, name, user, password } = database;
+if (!/^[A-Za-z0-9_]+$/.test(name)) {
+  throw new Error('ARCI_DB_NAME may only contain letters, digits and underscores.');
 }
-export const db = new DatabaseSync(databasePath);
-db.exec(
-  'PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;',
-);
 
-// Keep transactions synchronous so another HTTP request cannot interleave writes.
+if (process.env.NODE_ENV === 'test') {
+  const admin = new Sequelize({
+    dialect: 'mysql',
+    host,
+    port,
+    username: user,
+    password,
+    logging: false,
+  });
+  await admin.query(`DROP DATABASE IF EXISTS \`${name}\``);
+  await admin.query(
+    `CREATE DATABASE \`${name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`,
+  );
+  await admin.close();
+}
+
+export const sequelize = new Sequelize({
+  dialect: 'mysql',
+  host,
+  port,
+  database: name,
+  username: user,
+  password,
+  logging: false,
+  define: {
+    timestamps: false,
+    charset: 'utf8mb4',
+    collate: 'utf8mb4_0900_ai_ci',
+  },
+  dialectOptions: {
+    supportBigNumbers: true,
+    bigNumberStrings: false,
+  },
+  pool: { max: 10, min: 0, acquire: 30_000, idle: 10_000 },
+});
+
+export const { Settings, User, Session, Application, Survey, Response } =
+  defineModels(sequelize);
+
+await sequelize.sync();
+
+const activeTransaction = new AsyncLocalStorage();
+
+export function currentTransaction() {
+  return activeTransaction.getStore();
+}
+
+export function tx() {
+  const transaction = currentTransaction();
+  return transaction ? { transaction } : {};
+}
+
+// Keep writes atomic across pooled connections so concurrent requests cannot interleave.
 export function transaction(work) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = work();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
+  const existing = currentTransaction();
+  if (existing) return work();
+  return sequelize.transaction(active =>
+    activeTransaction.run(active, () => work()),
+  );
 }
 
-transaction(() => {
-  db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+export function isUniqueError(error) {
+  return (
+    error instanceof UniqueConstraintError ||
+    error?.name === 'SequelizeUniqueConstraintError' ||
+    error?.original?.code === 'ER_DUP_ENTRY'
+  );
+}
+
+export async function closeDatabase() {
+  await sequelize.close();
+}
+
+await transaction(async () => {
   const mode = demoMode ? 'demo' : 'live';
-  db.prepare(
-    "INSERT OR IGNORE INTO settings (key, value) VALUES ('mode', ?)",
-  ).run(mode);
-  if (
-    db.prepare("SELECT value FROM settings WHERE key = 'mode'").get().value !==
-    mode
-  ) {
+  const [setting] = await Settings.findOrCreate({
+    where: { key: 'mode' },
+    defaults: { value: mode },
+    transaction: currentTransaction(),
+  });
+  if (setting.value !== mode) {
     throw new Error(
-      'Use separate ARCI_DATABASE files for demo and live accounts.',
+      'Use separate ARCI_DB_NAME databases for demo and live accounts.',
     );
   }
 });

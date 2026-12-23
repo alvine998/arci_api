@@ -1,9 +1,13 @@
 import { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { basename } from 'node:path';
 
 process.env.NODE_ENV = 'test';
-process.env.ARCI_DATABASE = ':memory:';
+// Each test file gets an isolated MySQL database so parallel test processes do not collide.
+process.env.ARCI_DB_NAME =
+  'arci_test_' +
+  basename(process.argv[1] ?? 'support', '.js').replace(/[^a-zA-Z0-9_]/g, '_');
 process.env.ARCI_DEMO = '1';
 process.env.ARCI_SEED = '1';
 process.env.ARCI_REVIEWER_EMAILS = '';
@@ -12,12 +16,12 @@ process.env.ARCI_GOOGLE_CLIENT_SECRET = '';
 process.env.ARCI_GOOGLE_REDIRECT_URI = '';
 
 const { createApp } = await import('../src/app.js');
-const { db } = await import('../src/database/index.js');
+const { closeDatabase } = await import('../src/database/index.js');
 const app = await createApp();
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 export const base = `http://127.0.0.1:${server.address().port}`;
-after(() => server.close(() => db.close()));
+after(() => server.close(() => closeDatabase()));
 
 export async function request(method, path, status, body, token) {
   const result = await fetch(base + '/api' + path, {

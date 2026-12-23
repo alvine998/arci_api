@@ -7,16 +7,16 @@ import {
 import { ApiError } from '../utils/api-error.js';
 import { review, submission } from '../validators/application.js';
 
-export function mine(req, res) {
-  res.json({ application: getApplication(req.account.id) ?? null });
+export async function mine(req, res) {
+  res.json({ application: (await getApplication(req.account.id)) ?? null });
 }
 
-export function submit(req, res) {
+export async function submit(req, res) {
   const input = submission.parse(req.body);
   if (req.account.role !== 'respondent') {
     throw new ApiError(409, 'Akses pembuat survei sudah aktif.');
   }
-  const application = saveApplication({
+  const application = await saveApplication({
     userId: req.account.id,
     ...input,
     company: input.kind === 'company' ? input.company : '',
@@ -28,11 +28,11 @@ export function submit(req, res) {
   res.status(201).json(application);
 }
 
-export function list(req, res) {
-  res.json(listApplications());
+export async function list(req, res) {
+  res.json(await listApplications());
 }
 
-export function decide(req, res) {
+export async function decide(req, res) {
   const { userId } = req.params;
   if (req.account.id === userId) {
     throw new ApiError(
@@ -40,7 +40,7 @@ export function decide(req, res) {
       'Peninjau tidak dapat memproses pengajuannya sendiri.',
     );
   }
-  const application = reviewApplication(
+  const application = await reviewApplication(
     userId,
     req.account.id,
     review.parse(req.body),
