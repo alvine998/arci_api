@@ -209,6 +209,127 @@ export function defineModels(sequelize) {
     },
   );
 
+  class Reward extends Model {}
+  Reward.init(
+    {
+      id: primaryKey(),
+      title: { type: DataTypes.STRING(100), allowNull: false },
+      description: { type: DataTypes.STRING(600), allowNull: false },
+      category: { type: DataTypes.STRING(40), allowNull: false },
+      pointsCost: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        validate: { min: 1, max: 1000000 },
+      },
+      stock: { type: DataTypes.INTEGER, allowNull: true },
+      imageUrl: {
+        type: DataTypes.STRING(500),
+        allowNull: false,
+        defaultValue: '',
+      },
+      active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+      createdAt: { type: timestamp(), allowNull: false },
+      updatedAt: { type: timestamp(), allowNull: false },
+    },
+    {
+      sequelize,
+      modelName: 'Reward',
+      tableName: 'rewards',
+      indexes: [{ name: 'rewards_catalog', fields: ['active', 'pointsCost'] }],
+    },
+  );
+
+  class RewardRule extends Model {}
+  RewardRule.init(
+    {
+      id: primaryKey(),
+      title: { type: DataTypes.STRING(100), allowNull: false },
+      description: { type: DataTypes.STRING(600), allowNull: false },
+      ruleType: {
+        type: DataTypes.ENUM(
+          'min_points',
+          'min_surveys',
+          'max_redemptions_per_day',
+          'max_redemptions_per_reward',
+          'cooldown_hours',
+          'general',
+        ),
+        allowNull: false,
+        defaultValue: 'general',
+      },
+      threshold: { type: DataTypes.INTEGER, allowNull: true },
+      active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+      sortOrder: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+      createdAt: { type: timestamp(), allowNull: false },
+      updatedAt: { type: timestamp(), allowNull: false },
+    },
+    {
+      sequelize,
+      modelName: 'RewardRule',
+      tableName: 'reward_rules',
+      indexes: [
+        { name: 'reward_rules_order', fields: ['active', 'sortOrder'] },
+      ],
+    },
+  );
+
+  class RewardRedemption extends Model {}
+  RewardRedemption.init(
+    {
+      id: primaryKey(),
+      userId: {
+        type: DataTypes.STRING(64),
+        allowNull: false,
+        references: { model: 'users', key: 'id' },
+        onDelete: 'CASCADE',
+        onUpdate: 'CASCADE',
+      },
+      rewardId: {
+        type: DataTypes.STRING(64),
+        allowNull: true,
+        references: { model: 'rewards', key: 'id' },
+        onDelete: 'SET NULL',
+        onUpdate: 'CASCADE',
+      },
+      rewardTitle: { type: DataTypes.STRING(100), allowNull: false },
+      rewardCategory: { type: DataTypes.STRING(40), allowNull: false },
+      pointsSpent: { type: DataTypes.INTEGER, allowNull: false },
+      note: {
+        type: DataTypes.STRING(300),
+        allowNull: false,
+        defaultValue: '',
+      },
+      status: {
+        type: DataTypes.ENUM('pending', 'fulfilled', 'rejected'),
+        allowNull: false,
+        defaultValue: 'pending',
+      },
+      adminNote: {
+        type: DataTypes.STRING(400),
+        allowNull: false,
+        defaultValue: '',
+      },
+      createdAt: { type: timestamp(), allowNull: false },
+      updatedAt: { type: timestamp(), allowNull: false },
+    },
+    {
+      sequelize,
+      modelName: 'RewardRedemption',
+      tableName: 'reward_redemptions',
+      indexes: [
+        {
+          name: 'redemptions_user',
+          fields: ['userId', { name: 'createdAt', order: 'DESC' }],
+        },
+        { name: 'redemptions_reward', fields: ['rewardId'] },
+        {
+          name: 'redemptions_status',
+          fields: ['status', { name: 'createdAt', order: 'DESC' }],
+        },
+      ],
+    },
+  );
+
   Application.belongsTo(User, {
     foreignKey: 'userId',
     as: 'applicant',
@@ -224,6 +345,31 @@ export function defineModels(sequelize) {
     as: 'responses',
     constraints: false,
   });
+  RewardRedemption.belongsTo(User, {
+    foreignKey: 'userId',
+    as: 'user',
+    constraints: false,
+  });
+  RewardRedemption.belongsTo(Reward, {
+    foreignKey: 'rewardId',
+    as: 'reward',
+    constraints: false,
+  });
+  Reward.hasMany(RewardRedemption, {
+    foreignKey: 'rewardId',
+    as: 'redemptions',
+    constraints: false,
+  });
 
-  return { Settings, User, Session, Application, Survey, Response };
+  return {
+    Settings,
+    User,
+    Session,
+    Application,
+    Survey,
+    Response,
+    Reward,
+    RewardRule,
+    RewardRedemption,
+  };
 }

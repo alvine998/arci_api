@@ -10,7 +10,8 @@ import { addUser, findUserByEmail } from '../models/user.js';
 import { storeResponse } from '../models/response.js';
 import { storeSurvey } from '../models/survey.js';
 import { saveApplication } from '../models/application.js';
-import { transaction } from './index.js';
+import { createReward, createRule } from '../models/reward.js';
+import { Settings, transaction, tx } from './index.js';
 import { seedSurveys } from './catalog.js';
 
 const example = {
@@ -37,6 +38,11 @@ export async function initializeData() {
   if (seedCatalog) {
     await transaction(async () => {
       for (const survey of seedSurveys) await storeSurvey(survey, null);
+      const seededRewards = await Settings.findByPk('rewards_seeded', tx());
+      if (!seededRewards) {
+        await insertSeedRewards();
+        await Settings.create({ key: 'rewards_seeded', value: '1' }, tx());
+      }
     });
   }
   if (!demoMode || (await findUserByEmail('responden@arci.test'))) return;
@@ -46,6 +52,96 @@ export async function initializeData() {
       await insertDemo(password);
     }
   });
+}
+
+async function insertSeedRewards() {
+  const date = '2026-01-05T08:00:00.000Z';
+  const rewards = [
+    {
+      id: 'seed-reward-kopi',
+      title: 'Voucher Kopi Rp25.000',
+      description:
+        'Tukarkan poin Anda dengan voucher minuman kopi yang berlaku di jaringan kedai mitra.',
+      category: 'Voucher',
+      pointsCost: 100,
+      stock: 50,
+      imageUrl: '',
+      active: true,
+      createdAt: date,
+      updatedAt: date,
+    },
+    {
+      id: 'seed-reward-pulsa',
+      title: 'Pulsa Rp15.000',
+      description:
+        'Isi ulang pulsa untuk semua operator seluler di Indonesia. Cantumkan nomor ponsel di catatan pengiriman.',
+      category: 'Pulsa',
+      pointsCost: 150,
+      stock: 30,
+      imageUrl: '',
+      active: true,
+      createdAt: date,
+      updatedAt: date,
+    },
+    {
+      id: 'seed-reward-ewallet',
+      title: 'Saldo E-Wallet Rp30.000',
+      description:
+        'Saldo dompet digital yang dikirim dalam 1-2 hari kerja setelah penukaran disetujui.',
+      category: 'E-Wallet',
+      pointsCost: 300,
+      stock: null,
+      imageUrl: '',
+      active: true,
+      createdAt: date,
+      updatedAt: date,
+    },
+  ];
+  for (const reward of rewards) {
+    await createReward(reward);
+  }
+
+  const rules = [
+    {
+      id: 'seed-rule-min-surveys',
+      title: 'Minimal 1 survei selesai',
+      description:
+        'Anda perlu menyelesaikan minimal satu survei aktif sebelum dapat melakukan penukaran hadiah.',
+      ruleType: 'min_surveys',
+      threshold: 1,
+      active: true,
+      sortOrder: 1,
+      createdAt: date,
+      updatedAt: date,
+    },
+    {
+      id: 'seed-rule-daily-limit',
+      title: 'Batas penukaran harian',
+      description:
+        'Setiap akun dapat melakukan maksimal 3 kali penukaran hadiah dalam 24 jam terakhir.',
+      ruleType: 'max_redemptions_per_day',
+      threshold: 3,
+      active: true,
+      sortOrder: 2,
+      createdAt: date,
+      updatedAt: date,
+    },
+    {
+      id: 'seed-rule-general',
+      title: 'Proses verifikasi pengiriman',
+      description:
+        'Penukaran hadiah diproses dalam 1-2 hari kerja. Pastikan catatan pengiriman (nomor ponsel atau email) sudah benar.',
+      ruleType: 'general',
+      threshold: null,
+      active: true,
+      sortOrder: 3,
+      createdAt: date,
+      updatedAt: date,
+    },
+  ];
+  for (const rule of rules) {
+    await createRule(rule);
+  }
 }
 
 async function insertDemo(password) {

@@ -55,12 +55,12 @@ Paths below are relative to `/api`. JSON errors contain `error` and may include 
 
 | Access | Method and path |
 | --- | --- |
-| Public | `GET /health`, `GET /surveys`, `GET /auth/options` |
+| Public | `GET /health`, `GET /surveys`, `GET /rewards`, `GET /reward-rules`, `GET /auth/options` |
 | Password and OTP | `POST /register`, `POST /login`, `POST /auth/otp/verify`, `POST /auth/otp/resend`, `POST /logout` |
 | Google | `POST /auth/google/start`, `GET /auth/google/callback`, `POST /auth/google/status`, `POST /auth/google/demo` (demo only) |
 | Signed in | `GET /account`, `PUT /account/onboarding`, `POST /uploads` |
-| Completed profile | `PATCH /account`, `GET /activity`, `POST /surveys/:id/responses`, `GET /surveyor/application`, `POST /surveyor/application` |
-| Reviewer | `GET /review/applications`, `PATCH /review/applications/:userId` |
+| Completed profile | `PATCH /account`, `GET /activity`, `POST /surveys/:id/responses`, `GET /rewards/redemptions`, `POST /rewards/:id/redeem`, `GET /surveyor/application`, `POST /surveyor/application` |
+| Reviewer / Admin | `GET /review/applications`, `PATCH /review/applications/:userId`, `GET/POST /admin/rewards`, `PATCH/DELETE /admin/rewards/:id`, `GET/POST /admin/reward-rules`, `PATCH/DELETE /admin/reward-rules/:id`, `GET /admin/redemptions`, `PATCH /admin/redemptions/:id` |
 | Approved creator | `GET /studio`, `POST /studio`, `GET /studio/:id`, `PATCH /studio/:id` |
 
 For onboarding, send `name`, `phone`, `gender`, `privacyAccepted: true`, `termsAccepted: true` and `policyVersion: "1"`. For a survey response, send `answers` in question order, optional `share` fields, and an optional `city`. Use the original choice values from `options` even if the UI displays `optionLabels`. The first successful submission earns points and returns HTTP 201. Retries return the original activity with HTTP 200. Only explicitly shared profile fields appear in results.

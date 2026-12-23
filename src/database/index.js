@@ -44,8 +44,17 @@ export const sequelize = new Sequelize({
   pool: { max: 10, min: 0, acquire: 30_000, idle: 10_000 },
 });
 
-export const { Settings, User, Session, Application, Survey, Response } =
-  defineModels(sequelize);
+export const {
+  Settings,
+  User,
+  Session,
+  Application,
+  Survey,
+  Response,
+  Reward,
+  RewardRule,
+  RewardRedemption,
+} = defineModels(sequelize);
 
 await sequelize.sync();
 

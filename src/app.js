@@ -10,6 +10,7 @@ import auth from './routers/auth.js';
 import account from './routers/account.js';
 import application from './routers/application.js';
 import survey from './routers/survey.js';
+import reward from './routers/reward.js';
 import upload from './routers/upload.js';
 
 z.config(z.locales.id());
@@ -41,6 +42,7 @@ export async function createApp() {
     account,
     application,
     survey,
+    reward,
     upload,
   );
   for (const [path, policy] of [
