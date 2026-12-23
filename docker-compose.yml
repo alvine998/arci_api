@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     init: true
     ports:
-      - "127.0.0.1:${PORT:-4090}:4000"
+      - "127.0.0.1:${PORT:-4081}:4000"
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: "4000"
@@ -22,7 +22,7 @@ services:
       ARCI_OTP_SECRET: ${ARCI_OTP_SECRET:-}
       ARCI_GOOGLE_CLIENT_ID: ${ARCI_GOOGLE_CLIENT_ID:-}
       ARCI_GOOGLE_CLIENT_SECRET: ${ARCI_GOOGLE_CLIENT_SECRET:-}
-      ARCI_GOOGLE_REDIRECT_URI: ${ARCI_GOOGLE_REDIRECT_URI:-http://localhost:4090/api/auth/google/callback}
+      ARCI_GOOGLE_REDIRECT_URI: ${ARCI_GOOGLE_REDIRECT_URI:-http://localhost:4081/api/auth/google/callback}
     volumes:
       - arci-data:/app/data
     healthcheck:
