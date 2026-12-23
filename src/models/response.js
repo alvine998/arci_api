@@ -12,11 +12,15 @@ function activity(row) {
 
 const surveyInclude = { model: Survey, as: 'survey', attributes: ['title'] };
 
-export async function earnedFor(userId, surveyId) {
+export async function earnedFor(
+  userId,
+  surveyId,
+  { useTransaction = true } = {},
+) {
   const row = await Response.findOne({
     where: { userId, surveyId },
     include: [surveyInclude],
-    ...tx(),
+    ...(useTransaction ? tx() : {}),
     raw: true,
   });
   return activity(row);
@@ -56,7 +60,10 @@ export async function storeResponse(
     );
   } catch (error) {
     if (!isUniqueError(error)) throw error;
-    return { item: await earnedFor(userId, survey.id), repeated: true };
+    const item =
+      (await earnedFor(userId, survey.id)) ??
+      (await earnedFor(userId, survey.id, { useTransaction: false }));
+    return { item, repeated: true };
   }
   return { item: await earnedFor(userId, survey.id), repeated: false };
 }

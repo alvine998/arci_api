@@ -330,6 +330,118 @@ export function defineModels(sequelize) {
     },
   );
 
+  class ActivityLog extends Model {}
+  ActivityLog.init(
+    {
+      id: primaryKey(),
+      actorId: {
+        type: DataTypes.STRING(64),
+        allowNull: true,
+        references: { model: 'users', key: 'id' },
+        onDelete: 'SET NULL',
+        onUpdate: 'CASCADE',
+      },
+      actorName: {
+        type: DataTypes.STRING(120),
+        allowNull: false,
+        defaultValue: '',
+      },
+      actorEmail: {
+        type: DataTypes.STRING(254),
+        allowNull: false,
+        defaultValue: '',
+      },
+      actorRole: {
+        type: DataTypes.ENUM('respondent', 'individual', 'company', 'anonymous'),
+        allowNull: false,
+        defaultValue: 'anonymous',
+      },
+      actorType: {
+        type: DataTypes.ENUM('admin', 'user', 'anonymous'),
+        allowNull: false,
+        defaultValue: 'anonymous',
+      },
+      method: { type: DataTypes.STRING(10), allowNull: false },
+      path: { type: DataTypes.STRING(255), allowNull: false },
+      action: { type: DataTypes.STRING(80), allowNull: false },
+      category: {
+        type: DataTypes.ENUM(
+          'auth',
+          'account',
+          'survey',
+          'studio',
+          'application',
+          'reward',
+          'redemption',
+          'upload',
+          'other',
+        ),
+        allowNull: false,
+        defaultValue: 'other',
+      },
+      summary: { type: DataTypes.STRING(240), allowNull: false },
+      resourceType: {
+        type: DataTypes.STRING(40),
+        allowNull: false,
+        defaultValue: '',
+      },
+      resourceId: {
+        type: DataTypes.STRING(120),
+        allowNull: false,
+        defaultValue: '',
+      },
+      statusCode: { type: DataTypes.INTEGER, allowNull: false },
+      outcome: {
+        type: DataTypes.ENUM('success', 'client_error', 'server_error'),
+        allowNull: false,
+      },
+      durationMs: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0,
+      },
+      ipAddress: {
+        type: DataTypes.STRING(64),
+        allowNull: false,
+        defaultValue: '',
+      },
+      userAgent: {
+        type: DataTypes.STRING(300),
+        allowNull: false,
+        defaultValue: '',
+      },
+      details: { type: DataTypes.JSON, allowNull: true },
+      createdAt: { type: timestamp(), allowNull: false },
+    },
+    {
+      sequelize,
+      modelName: 'ActivityLog',
+      tableName: 'activity_logs',
+      indexes: [
+        {
+          name: 'activity_logs_created',
+          fields: [{ name: 'createdAt', order: 'DESC' }],
+        },
+        {
+          name: 'activity_logs_actor_type',
+          fields: ['actorType', { name: 'createdAt', order: 'DESC' }],
+        },
+        {
+          name: 'activity_logs_category',
+          fields: ['category', { name: 'createdAt', order: 'DESC' }],
+        },
+        {
+          name: 'activity_logs_actor_id',
+          fields: ['actorId', { name: 'createdAt', order: 'DESC' }],
+        },
+        {
+          name: 'activity_logs_outcome',
+          fields: ['outcome', { name: 'createdAt', order: 'DESC' }],
+        },
+      ],
+    },
+  );
+
   Application.belongsTo(User, {
     foreignKey: 'userId',
     as: 'applicant',
@@ -371,5 +483,6 @@ export function defineModels(sequelize) {
     Reward,
     RewardRule,
     RewardRedemption,
+    ActivityLog,
   };
 }

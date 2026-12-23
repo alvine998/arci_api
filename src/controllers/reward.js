@@ -41,6 +41,11 @@ export async function myRedemptions(req, res) {
 export async function redeem(req, res) {
   const input = redeemInput.parse(req.body ?? {});
   const result = await redeemReward(req.params.id, req.account, input);
+  res.locals.activityMeta = {
+    rewardId: req.params.id,
+    rewardTitle: result.redemption?.rewardTitle,
+    pointsSpent: result.redemption?.pointsSpent,
+  };
   res.status(201).json(result);
 }
 
@@ -51,6 +56,11 @@ export async function adminListRewards(req, res) {
 export async function adminCreateReward(req, res) {
   const input = rewardCreate.parse(req.body);
   const reward = await createReward(input);
+  res.locals.activityMeta = {
+    rewardId: reward.id,
+    title: reward.title,
+    active: reward.active,
+  };
   res.status(201).json({ ...reward, redemptionCount: 0 });
 }
 
@@ -58,12 +68,18 @@ export async function adminUpdateReward(req, res) {
   const patch = rewardUpdate.parse(req.body);
   const reward = await updateReward(req.params.id, patch);
   if (!reward) throw new ApiError(404, 'Hadiah tidak ditemukan.');
+  res.locals.activityMeta = {
+    rewardId: reward.id,
+    title: reward.title,
+    active: reward.active,
+  };
   res.json(reward);
 }
 
 export async function adminDeleteReward(req, res) {
   const deleted = await deleteReward(req.params.id);
   if (!deleted) throw new ApiError(404, 'Hadiah tidak ditemukan.');
+  res.locals.activityMeta = { rewardId: req.params.id };
   res.json({ deleted: true, id: req.params.id });
 }
 
@@ -74,6 +90,12 @@ export async function adminListRules(req, res) {
 export async function adminCreateRule(req, res) {
   const input = ruleCreate.parse(req.body);
   const rule = await createRule(input);
+  res.locals.activityMeta = {
+    ruleId: rule.id,
+    title: rule.title,
+    ruleType: rule.ruleType,
+    active: rule.active,
+  };
   res.status(201).json(rule);
 }
 
@@ -93,12 +115,19 @@ export async function adminUpdateRule(req, res) {
     throw new ApiError(400, error);
   }
   const rule = await updateRule(req.params.id, patch);
+  res.locals.activityMeta = {
+    ruleId: rule.id,
+    title: rule.title,
+    ruleType: rule.ruleType,
+    active: rule.active,
+  };
   res.json(rule);
 }
 
 export async function adminDeleteRule(req, res) {
   const deleted = await deleteRule(req.params.id);
   if (!deleted) throw new ApiError(404, 'Aturan hadiah tidak ditemukan.');
+  res.locals.activityMeta = { ruleId: req.params.id };
   res.json({ deleted: true, id: req.params.id });
 }
 
@@ -110,5 +139,11 @@ export async function adminUpdateRedemption(req, res) {
   const input = redemptionUpdate.parse(req.body);
   const redemption = await updateRedemptionStatus(req.params.id, input);
   if (!redemption) throw new ApiError(404, 'Penukaran tidak ditemukan.');
+  res.locals.activityMeta = {
+    redemptionId: redemption.id,
+    status: redemption.status,
+    rewardTitle: redemption.rewardTitle,
+    userEmail: redemption.userEmail,
+  };
   res.json(redemption);
 }

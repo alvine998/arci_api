@@ -6,12 +6,14 @@ import { trustedProxies, webOrigins } from './config/index.js';
 import { privacyPolicy, termsOfUse } from './config/policies.js';
 import { initializeData } from './database/seed.js';
 import { handleError, notFound } from './middleware/errors.js';
+import { trackActivity } from './middleware/activity-log.js';
 import auth from './routers/auth.js';
 import account from './routers/account.js';
 import application from './routers/application.js';
 import survey from './routers/survey.js';
 import reward from './routers/reward.js';
 import upload from './routers/upload.js';
+import activityLog from './routers/activity-log.js';
 
 z.config(z.locales.id());
 
@@ -36,6 +38,7 @@ export async function createApp() {
   app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
   app.use(
     '/api',
+    trackActivity,
     apiLimit,
     express.json({ limit: '128kb' }),
     auth,
@@ -44,6 +47,7 @@ export async function createApp() {
     survey,
     reward,
     upload,
+    activityLog,
   );
   for (const [path, policy] of [
     ['/privacy', privacyPolicy],

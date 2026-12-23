@@ -13,5 +13,12 @@ export async function create(req, res) {
     mimeType: req.file.mimetype,
     folder,
   });
+  res.locals.activityMeta = {
+    key: uploaded.key,
+    folder,
+    contentType: uploaded.contentType,
+    size: uploaded.size,
+    originalName: uploaded.originalName,
+  };
   res.status(201).json(uploaded);
 }

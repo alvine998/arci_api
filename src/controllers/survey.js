@@ -21,6 +21,12 @@ export async function respond(req, res) {
   const { item, repeated } = await transaction(() =>
     recordResponse(req.params.id, req.account, input),
   );
+  res.locals.activityMeta = {
+    surveyId: req.params.id,
+    ...(item?.title ? { title: item.title } : {}),
+    ...(item?.points !== undefined ? { points: item.points } : {}),
+    repeated: Boolean(repeated),
+  };
   res.status(repeated ? 200 : 201).json(item);
 }
 
@@ -40,6 +46,12 @@ export async function publish(req, res) {
     createdAt: new Date().toISOString(),
   };
   await storeSurvey(survey, account.id);
+  res.locals.activityMeta = {
+    surveyId: survey.id,
+    title: survey.title,
+    category: survey.category,
+    points: survey.points,
+  };
   res.status(201).json(survey);
 }
 
@@ -55,5 +67,10 @@ export async function toggle(req, res) {
   const { active } = visibility.parse(req.body);
   const survey = await setActive(req.params.id, req.account.id, active);
   if (!survey) throw new ApiError(404, 'Survei tidak ditemukan.');
+  res.locals.activityMeta = {
+    surveyId: survey.id,
+    title: survey.title,
+    active: survey.active,
+  };
   res.json(survey);
 }

@@ -25,6 +25,10 @@ export async function submit(req, res) {
   });
   if (!application)
     throw new ApiError(409, 'Pengajuan Anda sudah masuk dan sedang ditinjau.');
+  res.locals.activityMeta = {
+    kind: application.kind,
+    company: application.company || undefined,
+  };
   res.status(201).json(application);
 }
 
@@ -50,5 +54,10 @@ export async function decide(req, res) {
       409,
       'Pengajuan ini sudah diproses atau tidak tersedia.',
     );
+  res.locals.activityMeta = {
+    targetUserId: userId,
+    status: application.status,
+    applicantName: application.fullName,
+  };
   res.json(application);
 }

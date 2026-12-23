@@ -1,5 +1,5 @@
-import { findUserByEmail } from '../models/user.js';
-import { revokeSession } from '../models/session.js';
+import { findUserByEmail, getAccount } from '../models/user.js';
+import { accountFromSession, revokeSession } from '../models/session.js';
 import { tokenHash } from '../middleware/access.js';
 import { beginOtp, resendOtp, verifyOtp } from '../services/otp.js';
 import {
@@ -19,6 +19,7 @@ export function options(req, res) {
 
 export async function register(req, res) {
   const { name, email, password } = schema.signup.parse(req.body);
+  res.locals.activityMeta = { email };
   if (await findUserByEmail(email)) {
     throw new ApiError(409, 'Alamat email ini sudah terdaftar.');
   }
@@ -32,6 +33,7 @@ export async function register(req, res) {
 
 export async function login(req, res) {
   const { email, password } = schema.credentials.parse(req.body);
+  res.locals.activityMeta = { email };
   const user = await findUserByEmail(email);
   if (!(await verifyPassword(password, user?.password))) {
     throw new ApiError(
@@ -39,18 +41,24 @@ export async function login(req, res) {
       'Periksa alamat email dan kata sandi Anda, lalu coba lagi.',
     );
   }
+  res.locals.activityActor = await getAccount(user.id);
   res.status(202).json(await beginOtp({ email, accountId: user.id }));
 }
 
 export async function logout(req, res) {
   const hash = tokenHash(req);
-  if (hash) await revokeSession(hash);
+  if (hash) {
+    res.locals.activityActor = await accountFromSession(hash);
+    await revokeSession(hash);
+  }
   res.json({ ok: true });
 }
 
 export async function verify(req, res) {
   const { challengeId, code } = schema.otpVerification.parse(req.body);
-  res.json(await verifyOtp(challengeId, code));
+  const session = await verifyOtp(challengeId, code);
+  res.locals.activityActor = session.account;
+  res.json(session);
 }
 
 export async function resend(req, res) {

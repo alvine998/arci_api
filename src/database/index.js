@@ -54,6 +54,7 @@ export const {
   Reward,
   RewardRule,
   RewardRedemption,
+  ActivityLog,
 } = defineModels(sequelize);
 
 await sequelize.sync();
@@ -86,7 +87,16 @@ export function isUniqueError(error) {
   );
 }
 
+const beforeCloseHandlers = [];
+
+export function registerBeforeClose(handler) {
+  if (typeof handler === 'function') {
+    beforeCloseHandlers.push(handler);
+  }
+}
+
 export async function closeDatabase() {
+  await Promise.allSettled(beforeCloseHandlers.map(fn => fn()));
   await sequelize.close();
 }
 

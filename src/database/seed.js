@@ -11,6 +11,7 @@ import { storeResponse } from '../models/response.js';
 import { storeSurvey } from '../models/survey.js';
 import { saveApplication } from '../models/application.js';
 import { createReward, createRule } from '../models/reward.js';
+import { recordActivityLog } from '../models/activity-log.js';
 import { Settings, transaction, tx } from './index.js';
 import { seedSurveys } from './catalog.js';
 
@@ -248,4 +249,102 @@ async function insertDemo(password) {
     profile: {},
     createdAt: date,
   });
+
+  const seedLogs = [
+    {
+      id: 'demo-log-review-individu',
+      actorId: 'demo-peninjau',
+      actorName: 'Peninjau Demo',
+      actorEmail: demoReviewer,
+      actorRole: 'respondent',
+      actorType: 'admin',
+      method: 'PATCH',
+      path: '/api/review/applications/demo-individu',
+      action: 'application.review',
+      category: 'application',
+      summary: 'Meninjau pengajuan pembuat survei',
+      resourceType: 'application',
+      resourceId: 'demo-individu',
+      statusCode: 200,
+      outcome: 'success',
+      durationMs: 24,
+      ipAddress: '127.0.0.1',
+      userAgent: 'ARCI Seed',
+      details: { status: 'approved', applicantName: 'Bima Contoh' },
+      createdAt: '2026-01-05T08:05:00.000Z',
+    },
+    {
+      id: 'demo-log-review-perusahaan',
+      actorId: 'demo-peninjau',
+      actorName: 'Peninjau Demo',
+      actorEmail: demoReviewer,
+      actorRole: 'respondent',
+      actorType: 'admin',
+      method: 'PATCH',
+      path: '/api/review/applications/demo-perusahaan',
+      action: 'application.review',
+      category: 'application',
+      summary: 'Meninjau pengajuan pembuat survei',
+      resourceType: 'application',
+      resourceId: 'demo-perusahaan',
+      statusCode: 200,
+      outcome: 'success',
+      durationMs: 19,
+      ipAddress: '127.0.0.1',
+      userAgent: 'ARCI Seed',
+      details: { status: 'approved', applicantName: 'Tari Contoh' },
+      createdAt: '2026-01-05T08:06:00.000Z',
+    },
+    {
+      id: 'demo-log-publish-survey',
+      actorId: 'demo-perusahaan',
+      actorName: 'Tari Contoh',
+      actorEmail: 'perusahaan@arci.test',
+      actorRole: 'company',
+      actorType: 'user',
+      method: 'POST',
+      path: '/api/studio',
+      action: 'studio.publish',
+      category: 'studio',
+      summary: 'Menerbitkan survei baru',
+      resourceType: 'survey',
+      resourceId: 'demo-transportasi',
+      statusCode: 201,
+      outcome: 'success',
+      durationMs: 31,
+      ipAddress: '127.0.0.1',
+      userAgent: 'ARCI Seed',
+      details: {
+        title: example.title,
+        category: example.category,
+        points: example.points,
+      },
+      createdAt: '2026-01-05T08:10:00.000Z',
+    },
+    {
+      id: 'demo-log-survey-response',
+      actorId: 'demo-responden',
+      actorName: 'Rani Contoh',
+      actorEmail: 'responden@arci.test',
+      actorRole: 'respondent',
+      actorType: 'user',
+      method: 'POST',
+      path: '/api/surveys/demo-transportasi/responses',
+      action: 'survey.respond',
+      category: 'survey',
+      summary: 'Mengirim jawaban survei',
+      resourceType: 'survey',
+      resourceId: 'demo-transportasi',
+      statusCode: 201,
+      outcome: 'success',
+      durationMs: 28,
+      ipAddress: '127.0.0.1',
+      userAgent: 'ARCI Seed',
+      details: { title: example.title, points: example.points, repeated: false },
+      createdAt: '2026-01-05T08:15:00.000Z',
+    },
+  ];
+  for (const log of seedLogs) {
+    await recordActivityLog(log);
+  }
 }
