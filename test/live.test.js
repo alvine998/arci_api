@@ -7,7 +7,9 @@ Object.assign(process.env, {
   ARCI_DB_NAME: 'arci_test_live',
   ARCI_DEMO: '0',
   ARCI_SEED: '0',
-  ARCI_SMTP_URL: '',
+  ARCI_RESEND_API_KEY: '',
+  RESEND_API_KEY: '',
+  ARCI_RESEND_FROM: '',
   ARCI_OTP_FROM: '',
   ARCI_GOOGLE_CLIENT_ID: 'test-client',
   ARCI_GOOGLE_CLIENT_SECRET: 'test-secret',
@@ -29,7 +31,7 @@ function post(path, body) {
   });
 }
 
-test('live mode has no demo data or OTP fallback without SMTP', async () => {
+test('live mode has no demo data or OTP fallback without Resend', async () => {
   assert.deepEqual(await (await fetch(base + '/auth/options')).json(), {
     google: true,
     demo: false,

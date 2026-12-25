@@ -4,8 +4,8 @@ import {
   randomInt,
   timingSafeEqual,
 } from 'node:crypto';
-import nodemailer from 'nodemailer';
-import { demoCode, demoMode } from '../config/index.js';
+import { demoCode, demoMode, resend } from '../config/index.js';
+import { sendEmail } from './email.js';
 import { addUser, getAccount, linkGoogle } from '../models/user.js';
 import { saveSession } from '../models/session.js';
 import { transaction } from '../database/index.js';
@@ -17,33 +17,6 @@ const resendDelay = 60_000;
 const hour = 60 * 60_000;
 const otpSecret =
   process.env.ARCI_OTP_SECRET || randomBytes(32).toString('hex');
-const smtpAddress =
-  !demoMode && process.env.ARCI_SMTP_URL && new URL(process.env.ARCI_SMTP_URL);
-if (smtpAddress && !['smtp:', 'smtps:'].includes(smtpAddress.protocol)) {
-  throw new Error('ARCI_SMTP_URL harus menggunakan smtp:// atau smtps://.');
-}
-const smtp =
-  smtpAddress && process.env.ARCI_OTP_FROM
-    ? nodemailer.createTransport({
-        host: smtpAddress.hostname,
-        port: Number(
-          smtpAddress.port || (smtpAddress.protocol === 'smtps:' ? 465 : 587),
-        ),
-        secure: smtpAddress.protocol === 'smtps:',
-        requireTLS:
-          smtpAddress.protocol === 'smtp:' &&
-          !['localhost', '127.0.0.1', '[::1]'].includes(smtpAddress.hostname),
-        auth: smtpAddress.username
-          ? {
-              user: decodeURIComponent(smtpAddress.username),
-              pass: decodeURIComponent(smtpAddress.password),
-            }
-          : undefined,
-        connectionTimeout: 8000,
-        greetingTimeout: 8000,
-        socketTimeout: 12_000,
-      })
-    : null;
 const challenges = new Map();
 const deliveries = new Map();
 
@@ -51,42 +24,17 @@ function otpDigest(id, code) {
   return createHmac('sha256', otpSecret).update(`${id}:${code}`).digest('hex');
 }
 
-async function sendCode(email, code) {
-  if (demoMode) {
-    return;
-  }
-  if (!smtp) {
-    throw new ApiError(
-      503,
-      'Pengiriman OTP melalui email belum dikonfigurasi.',
-    );
-  }
-  try {
-    await smtp.sendMail({
-      from: process.env.ARCI_OTP_FROM,
-      to: email,
-      subject: 'Kode masuk Arci',
-      text: `Kode OTP Arci Anda ${code}. Kode berlaku selama 10 menit. Abaikan pesan ini jika Anda tidak meminta kode.`,
-    });
-  } catch {
-    throw new ApiError(
-      503,
-      'Kode OTP gagal dikirim. Coba lagi dalam satu menit.',
-    );
-  }
-}
-
-function reserveDelivery(id, target, code) {
+function reserveDelivery(email) {
   const now = Date.now();
-  for (const [email, timestamps] of deliveries) {
+  for (const [address, timestamps] of deliveries) {
     const recent = timestamps.filter(timestamp => timestamp > now - hour);
     if (recent.length) {
-      deliveries.set(email, recent);
+      deliveries.set(address, recent);
     } else {
-      deliveries.delete(email);
+      deliveries.delete(address);
     }
   }
-  const recent = deliveries.get(target.email) ?? [];
+  const recent = deliveries.get(email) ?? [];
   const latest = recent[recent.length - 1];
   const nextDelivery = Math.max(
     recent.length >= 5 ? recent[0] + hour : 0,
@@ -100,22 +48,21 @@ function reserveDelivery(id, target, code) {
       seconds,
     );
   }
-  deliveries.set(target.email, [...recent, now]);
+  deliveries.set(email, [...recent, now]);
+  let previous;
   for (const [key, entry] of challenges) {
-    if (entry.expires <= now - hour || entry.target.email === target.email) {
+    if (entry.expires <= now - hour) {
+      challenges.delete(key);
+    } else if (entry.target.email === email) {
+      previous = [key, entry];
       challenges.delete(key);
     }
   }
-  challenges.set(id, {
-    target,
-    codeHash: otpDigest(id, code),
-    expires: now + tenMinutes,
-    attempts: 5,
-  });
+  return previous;
 }
 
 async function deliver(id, target) {
-  if (!demoMode && !smtp) {
+  if (!demoMode && !resend.configured) {
     throw new ApiError(
       503,
       'Pengiriman OTP melalui email belum dikonfigurasi.',
@@ -124,8 +71,28 @@ async function deliver(id, target) {
   const code = demoMode
     ? demoCode
     : String(randomInt(0, 1_000_000)).padStart(6, '0');
-  reserveDelivery(id, target, code);
-  await sendCode(target.email, code);
+  // Suspend the previous challenge during delivery so it cannot be consumed twice.
+  const previous = reserveDelivery(target.email);
+  try {
+    await sendEmail({
+      to: target.email,
+      subject: 'Kode masuk Arci',
+      text: `Kode OTP Arci Anda ${code}. Kode berlaku selama 10 menit. Abaikan pesan ini jika Anda tidak meminta kode.`,
+    });
+  } catch {
+    if (previous) challenges.set(...previous);
+    throw new ApiError(
+      503,
+      'Kode OTP gagal dikirim. Coba lagi dalam satu menit.',
+    );
+  }
+  const now = Date.now();
+  challenges.set(id, {
+    target,
+    codeHash: otpDigest(id, code),
+    expires: now + tenMinutes,
+    attempts: 5,
+  });
   const [local, domain] = target.email.split('@');
   return {
     challengeId: id,

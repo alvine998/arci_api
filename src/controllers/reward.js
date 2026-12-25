@@ -14,6 +14,7 @@ import {
   updateReward,
   updateRule,
 } from '../models/reward.js';
+import { notifyRedemption } from '../services/email.js';
 import { redeemReward } from '../services/reward.js';
 import { ApiError } from '../utils/api-error.js';
 import {
@@ -46,6 +47,7 @@ export async function redeem(req, res) {
     rewardTitle: result.redemption?.rewardTitle,
     pointsSpent: result.redemption?.pointsSpent,
   };
+  notifyRedemption(req.account.email, result.redemption);
   res.status(201).json(result);
 }
 
@@ -145,5 +147,6 @@ export async function adminUpdateRedemption(req, res) {
     rewardTitle: redemption.rewardTitle,
     userEmail: redemption.userEmail,
   };
+  notifyRedemption(redemption.userEmail, redemption);
   res.json(redemption);
 }

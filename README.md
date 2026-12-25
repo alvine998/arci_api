@@ -83,11 +83,24 @@ Counters live in memory and reset on restart. By default Express uses the socket
 
 - Sequelize creates the MySQL schema on startup (`sync()` without dropping tables). Default database names are `arci_demo` and `arci`; configure the connection with `ARCI_DB_HOST`, `ARCI_DB_PORT`, `ARCI_DB_NAME`, `ARCI_DB_USER` and `ARCI_DB_PASSWORD`. Each database is restricted to its initial mode. Existing app data stays untouched.
 - Demo mode inserts the sample accounts and example company survey once. `ARCI_SEED` controls the four public sample surveys and defaults to the demo setting. Turning off seeding leaves existing records in place.
-- For real accounts set `ARCI_DEMO=0`, configure `ARCI_SMTP_URL` and `ARCI_OTP_FROM`, and list reviewer addresses in `ARCI_REVIEWER_EMAILS`. A missing SMTP configuration returns HTTP 503 for OTP delivery. Production mode rejects demo authentication.
+- For real accounts set `ARCI_DEMO=0`, configure Resend as described below and list reviewer addresses in `ARCI_REVIEWER_EMAILS`. Production mode rejects demo authentication.
 - Google sign-in requires `ARCI_GOOGLE_CLIENT_ID`, `ARCI_GOOGLE_CLIENT_SECRET` and a registered `ARCI_GOOGLE_REDIRECT_URI` ending in `/api/auth/google/callback`. When configured, it works in both live and demo modes alongside the existing demo accounts and `POST /api/auth/google/demo`.
 - File and image uploads (`POST /api/uploads`) accept `multipart/form-data` with a `file` field and optional `folder` field (default `uploads`), store objects in Cloudflare R2, and return `{ key, url, contentType, size, originalName }`. Configure `ARCI_R2_ACCOUNT_ID` (or `ARCI_R2_ENDPOINT`), `ARCI_R2_ACCESS_KEY_ID`, `ARCI_R2_SECRET_ACCESS_KEY`, `ARCI_R2_BUCKET`, and `ARCI_R2_PUBLIC_URL`. Optional `ARCI_UPLOAD_MAX_BYTES` defaults to 10 MB.
 - Session tokens are stored as hashes and expire after 30 days. OTP codes expire after 10 minutes with five attempts, a one-minute resend delay and up to five deliveries per address per hour. Pending challenges, Google flows and rate limits are process-local. Run a single API instance and request a new code after a restart.
 - When changing client policy text, version or survey enums, update the corresponding files under `src/config` and `src/validators`.
+
+## Email delivery with Resend
+
+Set `ARCI_DEMO=0` and supply these server-side settings in `.env` or the deployment environment. Restart the API after changing them.
+
+| Variable | Value |
+| --- | --- |
+| `ARCI_RESEND_API_KEY` | Resend API key with sending access. Defaults to `RESEND_API_KEY` if unset. |
+| `ARCI_RESEND_FROM` | Sender on a verified domain, for example `Arci <noreply@example.com>`. Defaults to the existing `ARCI_OTP_FROM` if unset. |
+
+The API uses [Resend's email endpoint](https://resend.com/docs/api-reference/emails/send-email) for registration, login, Google sign-in and OTP resends. If Resend is unavailable or unconfigured, registration, login and OTP resend return HTTP 503. Google sign-in reports the error through its existing polling flow. A failed resend leaves the previous code's expiry and attempt limit unchanged. The delivery cooldown still applies after a send attempt.
+
+Applicants and reward recipients receive email when a request is submitted and when it is approved, fulfilled or rejected. These notifications run after the database commit. Failures are logged without recipient details and are not retried. Demo mode sends no emails.
 
 ## Docker Compose
 
@@ -96,4 +109,4 @@ docker compose up -d --build
 docker compose down
 ```
 
-Compose runs only the API container and connects to your external MySQL server — no database container is started. Set `ARCI_DB_HOST`, `ARCI_DB_PORT`, `ARCI_DB_NAME`, `ARCI_DB_USER` and `ARCI_DB_PASSWORD` in `.env`; the Compose default host is `host.docker.internal` for a MySQL server on the Docker host (grant the user access from the container's IP, not only `localhost`). It publishes port 4081 on loopback (`http://127.0.0.1:4081/api`), mapped to container port 4000; override the published port with `PORT`. Compose defaults to development mode. For production set `NODE_ENV=production` and `ARCI_DEMO=0`, configure SMTP, use strong database passwords and use HTTPS at your reverse proxy.
+Compose runs only the API container and connects to your external MySQL server — no database container is started. Set `ARCI_DB_HOST`, `ARCI_DB_PORT`, `ARCI_DB_NAME`, `ARCI_DB_USER` and `ARCI_DB_PASSWORD` in `.env`; the Compose default host is `host.docker.internal` for a MySQL server on the Docker host (grant the user access from the container's IP, not only `localhost`). It publishes port 4081 on loopback (`http://127.0.0.1:4081/api`), mapped to container port 4000; override the published port with `PORT`. Compose defaults to development mode. For production set `NODE_ENV=production` and `ARCI_DEMO=0`, configure Resend, use strong database passwords and use HTTPS at your reverse proxy.

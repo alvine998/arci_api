@@ -62,6 +62,12 @@ const reviewers = new Set(
 if (demoMode) reviewers.add(demoReviewer);
 export const canReview = email => reviewers.has(email);
 
+export const resend = {
+  apiKey: env.ARCI_RESEND_API_KEY?.trim() || env.RESEND_API_KEY?.trim(),
+  from: env.ARCI_RESEND_FROM?.trim() || env.ARCI_OTP_FROM?.trim(),
+};
+resend.configured = Boolean(resend.apiKey && resend.from);
+
 const r2AccountId = env.ARCI_R2_ACCOUNT_ID?.trim() || '';
 const r2Endpoint =
   env.ARCI_R2_ENDPOINT?.trim() ||

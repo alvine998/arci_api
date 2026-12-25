@@ -4,6 +4,7 @@ import {
   reviewApplication,
   saveApplication,
 } from '../models/application.js';
+import { notifyApplication } from '../services/email.js';
 import { ApiError } from '../utils/api-error.js';
 import { review, submission } from '../validators/application.js';
 
@@ -29,6 +30,7 @@ export async function submit(req, res) {
     kind: application.kind,
     company: application.company || undefined,
   };
+  notifyApplication(application);
   res.status(201).json(application);
 }
 
@@ -59,5 +61,6 @@ export async function decide(req, res) {
     status: application.status,
     applicantName: application.fullName,
   };
+  notifyApplication(application);
   res.json(application);
 }
